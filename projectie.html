@@ -81,7 +81,7 @@
       <div class="stat"><b id="st-nu">…</b><span>nu bezocht</span></div>
       <div class="stat"><b id="st-nieuw">…</b><span>via routes erbij</span></div>
       <div class="stat doel"><b id="st-straks">…</b><span>straks totaal</span></div>
-      <div class="stat"><b id="st-tekort">…</b><span>tekort t.o.v. 800</span></div>
+      <div class="stat"><b id="st-tekort">…</b><span>tekort t.o.v. 1000</span></div>
     </div>
     <div class="progressbar" title="groen = nu bezocht, blauw = via de geplande routes erbij">
       <div class="nu" id="bar-nu"></div>
@@ -126,7 +126,7 @@
 const SAVED_ROUTES = [];
 </script>
 <script>
-const DOEL = 800;
+const DOEL = 1000;
 const map = L.map('map', { preferCanvas: true }).setView([50, 8], 5);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap-bijdragers', maxZoom: 19

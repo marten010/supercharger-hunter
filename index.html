@@ -121,6 +121,13 @@
   }
   .gmapslink:hover { background: var(--brand-hover); }
   .gmapslink:active { filter: brightness(1.15); }
+  /* inklapbare secties: de zijbalk blijft kort, de uitleg en instellingen zitten één tik verderop */
+  details.fold > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 28px; font-size: 15px; font-weight: 500; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform var(--dur-micro) ease-out; }
+  details.fold[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+  details.fold[open] > summary { margin-bottom: 10px; }
+  @media (prefers-reduced-motion: reduce) { details.fold > summary::after { transition: none; } }
   .muted { color: var(--muted); font-size: 12px; }
   #startinfo { font-size: 12px; color: var(--green-text); margin-top: 4px; min-height: 16px; }
   /* tekstkleuren die de JS inline meegeeft (var(--green), var(--accent), het tarief in de popup):
@@ -170,6 +177,7 @@
     input[type=text], input[type=number], select { padding: 11px; font-size: 17px; }
     /* grotere letters op telefoonschermen */
     h2 { font-size: 14px; }
+    details.fold > summary { font-size: 17px; min-height: 36px; }
     section, #countrylist, #daylist, #nearbylist { font-size: 17px; }
     .crow { font-size: 17px; padding: 7px 4px; }
     .nrow .info b { font-size: 17px; }
@@ -225,6 +233,7 @@
       <div class="stat"><b id="st-target">1000</b><span>goal</span></div>
     </div>
     <div class="progressbar"><div id="st-bar" style="width:0%"></div></div>
+    <div id="tempo" style="margin-top:8px;font-size:13px;font-weight:500"></div>
     <div id="lastvisit" class="muted" style="margin-top:6px; font-size:11px;"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--green)"></span>visited</span>
@@ -239,14 +248,15 @@
   </section>
 
   <section class="authonly">
-    <h2>Filter</h2>
+    <details class="fold"><summary>Filter</summary>
     <input type="text" id="search" placeholder="Search location or city…">
     <label>Countries (click to filter, progress per country)</label>
     <div id="countrylist"></div>
+    </details>
   </section>
 
   <section class="authonly">
-    <h2>Day route planner</h2>
+    <details class="fold"><summary>Day route planner</summary>
     <div class="muted">Starting point: click the map while holding <b>Shift</b>, or choose “Start here” in a location popup.</div>
     <div id="startinfo"></div>
     <div class="row">
@@ -277,23 +287,27 @@
     <div id="excludedinfo" class="muted" style="margin-top:4px"></div>
     <button class="primary" id="p-plan">Plan route</button>
     <button class="small" id="p-clear" style="margin-top:6px">Clear route</button>
+    </details>
   </section>
 
   <section class="authonly">
-    <h2>Custom route</h2>
+    <details class="fold"><summary>Custom route</summary>
     <div id="manuallist"></div>
+    </details>
   </section>
 
   <section class="authonly">
-    <h2>Planned days</h2>
+    <details class="fold" open><summary>Planned days</summary>
     <div id="daylist" class="muted">No route planned yet.</div>
+    </details>
   </section>
 
   <section class="authonly">
-    <h2>Saved routes</h2>
+    <details class="fold" open><summary>Saved routes</summary>
     <button class="small" id="saveroute">Save current route</button>
     <div id="savedlist" style="margin-top:8px"></div>
     <div id="routesyncnote" class="muted" style="margin-top:6px"></div>
+    </details>
   </section>
 
   <section>
@@ -302,7 +316,7 @@
   </section>
 
   <section class="authonly">
-    <h2>Data</h2>
+    <details class="fold"><summary>Data</summary>
     <div class="row">
       <button class="small" id="exp-csv">Export CSV</button>
       <button class="small" id="exp-json">Backup JSON</button>
@@ -312,13 +326,15 @@
     <input type="file" id="imp-file" accept=".json" style="display:none">
     <div id="syncstatus" class="muted" style="margin-top:8px">Sync: connecting…</div>
     <div class="muted" style="margin-top:8px">Visit status syncs live across all your devices. The JSON backup remains as an extra safety net.</div>
+    </details>
   </section>
 
   <section class="authonly">
-    <h2>Overzichtskaarten</h2>
+    <details class="fold"><summary>Overzichtskaarten</summary>
     <a href="routes-overzicht.html" style="display:block;text-align:center;text-decoration:none;padding:7px 0;background:var(--panel2);border-radius:6px;color:var(--text);margin-bottom:6px">Alle opgeslagen routes op één kaart</a>
     <a href="projectie.html" style="display:block;text-align:center;text-decoration:none;padding:7px 0;background:var(--panel2);border-radius:6px;color:var(--text);margin-bottom:6px">Projectie: stand ná alle geplande routes</a>
     <a href="oud/index.html" style="display:block;text-align:center;text-decoration:none;padding:7px 0;border:1px solid var(--border);border-radius:4px;color:var(--muted);margin-bottom:6px;font-size:13px">Oude versie van deze site (tijdelijk)</a>
+    </details>
   </section>
 </div>
 <div id="map"></div>
@@ -2531,6 +2547,33 @@ renderOvernights();
 renderSavedRoutes();
 renderLastVisit();
 initSync();
+</script>
+<script>
+// Extra (los van de kaartcode): nette getallen (1.388) en het tempo naar het doel.
+// Leest alleen de cijfers die de app al toont; er verandert niets aan de kaart of de gegevens.
+(() => {
+  const EINDDATUM = '2026-12-31';   // einde van de wedstrijd; hier aanpassen als dat anders is
+  const nf = new Intl.NumberFormat('nl-NL');
+  const nf1 = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 });
+  const $ = id => document.getElementById(id);
+  const lees = el => parseInt(String(el.textContent).replace(/\./g, ''), 10);
+  function bijwerken() {
+    const ev = $('st-visited'), et = $('st-todo'), eg = $('st-target'), tempo = $('tempo');
+    if (!ev || !et || !eg || !tempo) return;
+    const v = lees(ev), g = lees(eg);
+    [ev, et, eg].forEach(el => { const n = lees(el); if (!isNaN(n)) { const t = nf.format(n); if (el.textContent !== t) el.textContent = t; } });
+    if (isNaN(v) || isNaN(g)) return;
+    const dagen = Math.ceil((new Date(EINDDATUM + 'T23:59:59') - new Date()) / 86400000);
+    let txt;
+    if (v >= g) txt = 'Doel gehaald';
+    else if (dagen <= 0) txt = 'Wedstrijd afgelopen: ' + nf.format(v) + ' van ' + nf.format(g);
+    else txt = 'Nog ' + nf.format(g - v) + ' te gaan \u00b7 ' + dagen + (dagen === 1 ? ' dag' : ' dagen') + ' \u00b7 ' + nf1.format((g - v) / dagen) + ' per dag';
+    if (tempo.textContent !== txt) tempo.textContent = txt;
+  }
+  const ob = new MutationObserver(bijwerken);
+  ['st-visited', 'st-todo', 'st-target'].forEach(id => { const el = $(id); if (el) ob.observe(el, { childList: true, characterData: true, subtree: true }); });
+  bijwerken();
+})();
 </script>
 </body>
 </html>

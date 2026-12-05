@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#14171c">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171a20" media="(prefers-color-scheme: dark)">
 <title>Supercharger Hunter 2026</title>
 <meta name="description" content="A map of every open Tesla Supercharger in Europe, with a tracker and day-route planner for the 2026 Supercharger challenge.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -16,27 +17,44 @@
   /* Hallmark · reworded "Supercharger Hunter 2026 Tesla Supercharger Challenge · Europe" to the h1 "Supercharger Hunter 2026" with the subtitle as its own line · 38iii names the muted subtitle inside the heading */
   /* Hallmark · dismissed 49 · the sync link button spans the full sidebar width, so its label wraps inside the button by design */
   /* Hallmark · answered F7 · every form field in this planner shares one recipe on purpose, the sidebar is one dense form */
+  /* Tesla-achtige stijl (2026-12): licht, rustig, plat. Volgt de licht/donker-instelling van het apparaat.
+   * --accent en --green zijn bewust dezelfde kleuren als de stippen op de kaart (rood = nog te bezoeken,
+   * groen = bezocht); die kleuren staan in de JS en blijven dus in beide thema's gelijk.
+   * --accent-text / --green-text zijn de donkerder tinten voor tekst op een witte ondergrond. */
   :root {
-    --font: 'Segoe UI', system-ui, sans-serif;
-    --bg: #14171c; --panel: #1d222a; --panel2: #262c36; --hover: #303845; --text: #e8eaed;
-    --muted: #9aa3af; --accent: #e82127; --accent-2: #ff6b6b; --on-accent: #fff;
-    --green: #2ecc71; --row-active: #33240f; --border: #333a45; --field-edge: #747e8c; --map-bg: #0e1116;
-    /* blauw zelf gemengd i.p.v. het standaard Tailwind-blauw: vlak voor knoppen met witte tekst,
-       licht voor links op het donkere paneel */
-    --blue: oklch(0.52 0.17 258); --link: oklch(0.78 0.1 250);
-    --on-badge: #000; --shadow: #0008;
-    --focus: #ffd166; --focus-on-map: #14171c;
+    color-scheme: light dark;
+    --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --bg: #ffffff; --panel: #ffffff; --panel2: #f4f4f4; --hover: #e7e8e9; --text: #171a20;
+    --muted: #5c5e62; --accent: #e82127; --accent-2: #ff6b6b; --on-accent: #fff;
+    --accent-text: #c4161c; --amber-text: #a85a00;
+    --green: #2ecc71; --green-text: #17803f;
+    --row-active: #eef2fc; --border: #d0d1d2; --field-edge: #878a8f; --map-bg: #e8e4dc;
+    /* Tesla-blauw voor de hoofdacties (witte tekst erop) en voor links */
+    --brand: #3e6ae1; --brand-hover: #3457b1;
+    --blue: #3e6ae1; --link: #3e6ae1;
+    --on-badge: #000; --shadow: rgba(0, 0, 0, 0.18);
+    --focus: #3e6ae1; --focus-on-map: #ffffff;
     --attrib-bg: rgba(255, 255, 255, 0.92); --attrib-text: #2b2f36; --attrib-link: #1a56b8;
     --dur-micro: 120ms;
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171a20; --panel: #1f2329; --panel2: #2a2e35; --hover: #353a42; --text: #eeeeee;
+      --muted: #a2a5a9; --accent-text: #ff6b6b; --amber-text: #f59e0b; --green-text: #2ecc71;
+      --row-active: #1f2a44; --border: #33373d; --field-edge: #7b8088; --map-bg: #0e1116;
+      --brand: #3e6ae1; --brand-hover: #5a82ee; --blue: #3e6ae1; --link: #8fb0ff;
+      --shadow: rgba(0, 0, 0, 0.55);
+      --focus: #ffd166; --focus-on-map: #14171c;
+    }
+  }
   * { box-sizing: border-box; margin: 0; }
   html { overflow-x: clip; }
-  body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: clip; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: clip; -webkit-font-smoothing: antialiased; }
   #sidebar { width: 380px; min-width: 380px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
   #map { flex: 1; background: var(--map-bg); }
-  h1 { font-size: 18px; padding: 16px 16px 0; text-wrap: balance; }
-  .sub { font-size: 12px; color: var(--muted); padding: 4px 16px 12px; }
-  h2 { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 8px; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+  h1 { font-size: 20px; font-weight: 500; padding: 20px 20px 0; text-wrap: balance; }
+  .sub { font-size: 13px; color: var(--muted); padding: 4px 20px 16px; }
+  h2 { font-size: 15px; font-weight: 500; color: var(--text); margin: 0 0 10px; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
   /* toetsenbordfocus: direct zichtbaar, contrastrijk op het donkere paneel */
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   /* boven de kaart wisselt de ondergrond (lichte tegels, donkere modus): geel met een donkere rand
@@ -46,63 +64,80 @@
   button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
   .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
   .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; }
+  .leaflet-bar, .leaflet-touch .leaflet-bar { border: 0; border-radius: 4px; box-shadow: 0 1px 4px var(--shadow); }
   .leaflet-control-attribution { background: var(--attrib-bg) !important; color: var(--attrib-text); }
   .leaflet-control-attribution a { color: var(--attrib-link); }
-  section { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
   .statgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .stat { background: var(--panel2); border-radius: 8px; padding: 8px 10px; text-align: center; }
-  .stat b { font-size: 20px; display: block; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: 11px; color: var(--muted); }
-  .progressbar { height: 8px; background: var(--panel2); border-radius: 4px; margin-top: 10px; overflow: hidden; }
-  .progressbar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-  label { font-size: 12px; color: var(--muted); display: block; margin: 8px 0 3px; }
+  .stat { background: var(--panel2); border-radius: 4px; padding: 12px 8px; text-align: center; }
+  .stat b { font-size: 24px; font-weight: 500; display: block; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .progressbar { height: 4px; background: var(--hover); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+  .progressbar > div { height: 100%; background: var(--brand); }
+  label { font-size: 12px; color: var(--muted); display: block; margin: 10px 0 4px; }
   input, select, button { font: inherit; }
   input[type=text], input[type=number], input[type=email], input[type=password], select {
-    width: 100%; min-height: 36px; background: var(--panel2); color: var(--text); border: 1px solid var(--field-edge);
-    border-radius: 6px; padding: 6px 8px; font-size: 13px;
+    width: 100%; min-height: 40px; background: var(--panel); color: var(--text); border: 1px solid var(--field-edge);
+    border-radius: 4px; padding: 8px 10px; font-size: 14px;
   }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
   button.primary {
-    width: 100%; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 6px;
-    padding: 9px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 10px;
+    width: 100%; background: var(--brand); color: var(--on-accent); border: 0; border-radius: 4px;
+    padding: 11px; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 12px;
   }
-  button.primary:hover { filter: brightness(1.1); }
-  button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 12px; cursor: pointer; }
+  button.primary:hover { background: var(--brand-hover); }
+  button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   button.small:hover { background: var(--hover); }
-  #countrylist { max-height: 180px; overflow-y: auto; font-size: 13px; }
-  .crow { display: flex; justify-content: space-between; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+  #countrylist { max-height: 180px; overflow-y: auto; font-size: 14px; }
+  .crow { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
   .crow:hover { background: var(--panel2); }
-  .crow.active { background: var(--row-active); }
-  .crow .pct { color: var(--muted); font-size: 12px; }
+  .crow.active { background: var(--row-active); font-weight: 500; box-shadow: inset 3px 0 0 var(--brand); }
+  .crow .pct { color: var(--muted); font-size: 12px; font-weight: 400; }
   #daylist { font-size: 13px; }
-  .day { background: var(--panel2); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-  .day h3 { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .day { background: var(--panel2); border-radius: 4px; padding: 12px; margin-bottom: 8px; }
+  .day h3 { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+  /* de dagkleur (zelfde kleur als de route op de kaart) als gekleurd label met donkere tekst:
+     de lichte dagkleuren zijn als losse tekst op een licht vlak niet te lezen */
+  .day h3 > span:first-child { background: currentColor; -webkit-text-fill-color: #000; padding: 1px 10px; border-radius: 999px; font-weight: 600; }
   .day .meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
   .day ol { padding-left: 18px; color: var(--muted); font-size: 12px; max-height: 130px; overflow-y: auto; }
   .day a { color: var(--link); font-size: 12px; text-decoration: none; margin-right: 10px; }
   .exbtn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 11px; padding: 0 3px; }
   .exbtn:hover { color: var(--accent); }
-  .day ol li.done { text-decoration: line-through; color: var(--green); opacity: 0.7; }
+  .day ol li.done { text-decoration: line-through; color: var(--green-text); opacity: 0.8; }
   .day a:hover { text-decoration: underline; }
   .legend { font-size: 12px; color: var(--muted); display: flex; gap: 14px; margin-top: 6px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
   .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--text); }
+  .leaflet-popup-content-wrapper { border-radius: 6px; box-shadow: 0 2px 10px var(--shadow); }
   .leaflet-popup-content { font-size: 13px; }
-  .leaflet-popup-content b { font-size: 14px; }
+  .leaflet-popup-content b { font-size: 14px; font-weight: 500; }
   .leaflet-popup-content button { margin-top: 6px; }
   .gmapslink {
     display: block; margin-top: 8px; background: var(--blue); color: var(--on-accent) !important;
-    text-align: center; padding: 8px 10px; border-radius: 6px;
-    text-decoration: none; font-weight: 600; font-size: 13px;
+    text-align: center; padding: 8px 10px; border-radius: 4px;
+    text-decoration: none; font-weight: 500; font-size: 13px;
   }
+  .gmapslink:hover { background: var(--brand-hover); }
   .gmapslink:active { filter: brightness(1.15); }
   .muted { color: var(--muted); font-size: 12px; }
-  #startinfo { font-size: 12px; color: var(--green); margin-top: 4px; min-height: 16px; }
-  #reloadbtn {
+  #startinfo { font-size: 12px; color: var(--green-text); margin-top: 4px; min-height: 16px; }
+  /* tekstkleuren die de JS inline meegeeft (var(--green), var(--accent), het tarief in de popup):
+     op een licht vlak nemen we de donkerder tint, zodat het leesbaar blijft */
+  [style*="color:var(--green)"] { color: var(--green-text) !important; }
+  [style*="color:var(--accent)"] { color: var(--accent-text) !important; }
+  .leaflet-popup-content b[style*="#2ecc71"] { color: var(--green-text) !important; }
+  .leaflet-popup-content b[style*="#f59e0b"] { color: var(--amber-text) !important; }
+  /* de twee ronde kaartknoppen (kaartstijl links, verversen rechts) zien er hetzelfde uit */
+  #mapstylebtn, #reloadbtn {
     width: 40px; height: 40px; border-radius: 50%;
     background: var(--panel); color: var(--text); border: 1px solid var(--border);
     font-size: 20px; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  }
+  #mapstylebtn:hover, #reloadbtn:hover { background: var(--panel2); }
+  #reloadbtn {
     transition: transform var(--dur-micro) ease-out;
   }
   @media (prefers-reduced-motion: reduce) { #reloadbtn { transition: none; } #reloadbtn:active { transform: none; } }
@@ -127,7 +162,8 @@
     #map { order: 1; flex: none; height: 50vh; min-height: 220px; }
     #sidebar { order: 2; width: 100%; min-width: 0; flex: 1; min-height: 0; border-right: 0; border-top: 1px solid var(--border); }
     /* titel op telefoon compact tonen: anders ziet een bezoeker nergens wat de site is */
-    h1 { font-size: 16px; padding: 12px 16px 0; }
+    h1 { font-size: 17px; padding: 14px 16px 0; }
+    section { padding: 14px 16px; }
     .sub { font-size: 13px; padding: 2px 16px 8px; }
     .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
     button.small, button.primary { padding: 11px 13px; font-size: 16px; }

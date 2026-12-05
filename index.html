@@ -2109,13 +2109,18 @@ function renderSavedRoutes() {
 
 // Prullenbak onder de routelijst: alles wat verwijderd is en waarvan we de inhoud
 // nog hebben, met één knop terug te zetten.
+let trashOpen = false;
 function renderTrash(el) {
   if (!routeTrash.length) return;
-  const kop = document.createElement('div');
-  kop.className = 'muted';
-  kop.style.cssText = 'margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em';
+  // ingeklapt weglaten: de lijst kan lang worden. Open/dicht onthouden tussen verversingen.
+  const box = document.createElement('details');
+  box.className = 'fold';
+  box.open = trashOpen;
+  box.ontoggle = () => { trashOpen = box.open; };
+  const kop = document.createElement('summary');
   kop.textContent = `Recently deleted (${routeTrash.length})`;
-  el.appendChild(kop);
+  box.appendChild(kop);
+  el.appendChild(box);
   routeTrash.forEach((t, i) => {
     const stops = t.route.days.reduce((a, d) => a + d.stops.length, 0);
     const row = document.createElement('div');
@@ -2139,7 +2144,7 @@ function renderTrash(el) {
       renderSavedRoutes();
       showToast(`"${hersteld.name}" restored.`, 6000);
     };
-    el.appendChild(row);
+    box.appendChild(row);
   });
 }
 document.getElementById('saveroute').onclick = () => {

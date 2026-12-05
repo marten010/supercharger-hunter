@@ -54,6 +54,12 @@
   #map { flex: 1; background: var(--map-bg); }
   h1 { font-size: 20px; font-weight: 500; padding: 20px 20px 0; text-wrap: balance; }
   .sub { font-size: 13px; color: var(--muted); padding: 4px 20px 16px; }
+  /* kop: eigen bliksemicoon + dunne rode lijn; bewust rustig gehouden */
+  #sidebar { border-top: 3px solid var(--accent); }
+  .kop { display: flex; align-items: center; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .kop h1 { padding: 0; }
+  .kop .sub { padding: 2px 0 0; }
+  .kop .logo { width: 40px; height: 40px; flex: none; padding: 8px; border-radius: 8px; background: var(--accent); color: #fff; }
   h2 { font-size: 15px; font-weight: 500; color: var(--text); margin: 0 0 10px; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
   /* toetsenbordfocus: direct zichtbaar, contrastrijk op het donkere paneel */
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -210,11 +216,15 @@
   .leaflet-tile-pane { filter: saturate(0.5) brightness(1.04); }
   body.kaart-donker .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95); }
 </style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%23e82127%27/%3E%3Cpath d=%27M13.5 4 7 13h4.3L10.5 20 17 11h-4.2z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
 </head>
 <body>
 <div id="sidebar">
-  <h1>Supercharger Hunter 2026</h1>
-  <p class="sub">Tesla Supercharger Challenge, Europe</p>
+  <header class="kop">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-5.8z" fill="currentColor"/></svg>
+    <div><h1>Supercharger Hunter 2026</h1>
+    <p class="sub">Tesla Supercharger Challenge, Europe</p></div>
+  </header>
 
   <section class="authonly">
     <h2>On the road</h2>

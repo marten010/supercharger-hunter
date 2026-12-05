@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14171c">
+<title>Supercharger Hunter 2026</title>
+<meta name="description" content="A map of every open Tesla Supercharger in Europe, with a tracker and day-route planner for the 2026 Supercharger challenge.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  /* Hallmark · checked: 2026-11-10 · genre: modern-minimal (inferred) · shape: app screen
+   * floor: 0 FAIL · reflex: 0 · fixed: 10a, 19, 26a, 26b, 30a, 34, 38iii, 39b, 40, 48, 50, 67 · structural: none printed
+   * built: the project · redesign: polish · v2.0.0 */
+  /* Hallmark · reworded "Supercharger Hunter 2026 Tesla Supercharger Challenge · Europe" to the h1 "Supercharger Hunter 2026" with the subtitle as its own line · 38iii names the muted subtitle inside the heading */
+  /* Hallmark · dismissed 49 · the sync link button spans the full sidebar width, so its label wraps inside the button by design */
+  /* Hallmark · answered F7 · every form field in this planner shares one recipe on purpose, the sidebar is one dense form */
+  :root {
+    --font: 'Segoe UI', system-ui, sans-serif;
+    --bg: #14171c; --panel: #1d222a; --panel2: #262c36; --hover: #303845; --text: #e8eaed;
+    --muted: #9aa3af; --accent: #e82127; --accent-2: #ff6b6b; --on-accent: #fff;
+    --green: #2ecc71; --row-active: #33240f; --border: #333a45; --field-edge: #747e8c; --map-bg: #0e1116;
+    /* blauw zelf gemengd i.p.v. het standaard Tailwind-blauw: vlak voor knoppen met witte tekst,
+       licht voor links op het donkere paneel */
+    --blue: oklch(0.52 0.17 258); --link: oklch(0.78 0.1 250);
+    --on-badge: #000; --shadow: #0008;
+    --focus: #ffd166; --focus-on-map: #14171c;
+    --attrib-bg: rgba(255, 255, 255, 0.92); --attrib-text: #2b2f36; --attrib-link: #1a56b8;
+    --dur-micro: 120ms;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { overflow-x: clip; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: clip; }
+  #sidebar { width: 380px; min-width: 380px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+  #map { flex: 1; background: var(--map-bg); }
+  h1 { font-size: 18px; padding: 16px 16px 0; text-wrap: balance; }
+  .sub { font-size: 12px; color: var(--muted); padding: 4px 16px 12px; }
+  h2 { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 8px; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+  /* toetsenbordfocus: direct zichtbaar, contrastrijk op het donkere paneel */
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* boven de kaart wisselt de ondergrond (lichte tegels, donkere modus): geel met een donkere rand
+     blijft op beide zichtbaar */
+  .leaflet-container:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 6px var(--focus-on-map); }
+  .leaflet-control-attribution a:focus-visible { outline-color: var(--attrib-link); }
+  button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; }
+  .leaflet-control-attribution { background: var(--attrib-bg) !important; color: var(--attrib-text); }
+  .leaflet-control-attribution a { color: var(--attrib-link); }
+  section { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .statgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { background: var(--panel2); border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .stat b { font-size: 20px; display: block; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .progressbar { height: 8px; background: var(--panel2); border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  .progressbar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  label { font-size: 12px; color: var(--muted); display: block; margin: 8px 0 3px; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], input[type=email], input[type=password], select {
+    width: 100%; min-height: 36px; background: var(--panel2); color: var(--text); border: 1px solid var(--field-edge);
+    border-radius: 6px; padding: 6px 8px; font-size: 13px;
+  }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button.primary {
+    width: 100%; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 6px;
+    padding: 9px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 10px;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 12px; cursor: pointer; }
+  button.small:hover { background: var(--hover); }
+  #countrylist { max-height: 180px; overflow-y: auto; font-size: 13px; }
+  .crow { display: flex; justify-content: space-between; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+  .crow:hover { background: var(--panel2); }
+  .crow.active { background: var(--row-active); }
+  .crow .pct { color: var(--muted); font-size: 12px; }
+  #daylist { font-size: 13px; }
+  .day { background: var(--panel2); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+  .day h3 { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .day .meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .day ol { padding-left: 18px; color: var(--muted); font-size: 12px; max-height: 130px; overflow-y: auto; }
+  .day a { color: var(--link); font-size: 12px; text-decoration: none; margin-right: 10px; }
+  .exbtn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 11px; padding: 0 3px; }
+  .exbtn:hover { color: var(--accent); }
+  .day ol li.done { text-decoration: line-through; color: var(--green); opacity: 0.7; }
+  .day a:hover { text-decoration: underline; }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 14px; margin-top: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--text); }
+  .leaflet-popup-content { font-size: 13px; }
+  .leaflet-popup-content b { font-size: 14px; }
+  .leaflet-popup-content button { margin-top: 6px; }
+  .gmapslink {
+    display: block; margin-top: 8px; background: var(--blue); color: var(--on-accent) !important;
+    text-align: center; padding: 8px 10px; border-radius: 6px;
+    text-decoration: none; font-weight: 600; font-size: 13px;
+  }
+  .gmapslink:active { filter: brightness(1.15); }
+  .muted { color: var(--muted); font-size: 12px; }
+  #startinfo { font-size: 12px; color: var(--green); margin-top: 4px; min-height: 16px; }
+  #reloadbtn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    font-size: 20px; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
+    transition: transform var(--dur-micro) ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) { #reloadbtn { transition: none; } #reloadbtn:active { transform: none; } }
+  #reloadbtn:active { transform: rotate(180deg); }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 18px; font-size: 13px; max-width: min(90vw, 420px);
+    box-shadow: 0 4px 16px var(--shadow); z-index: 3000; text-align: center;
+  }
+  /* gasten zien alleen tussenstand + kaart; de rest verschijnt na login */
+  body:not(.ingelogd) .authonly { display: none; }
+  body.ingelogd .guestonly { display: none; }
+  #nearbylist { font-size: 13px; }
+  .nrow { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  .nrow .info { flex: 1; min-width: 0; }
+  .nrow .info b { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nrow .info span { font-size: 11px; color: var(--muted); }
+  .nrow button { flex-shrink: 0; }
+  @media (max-width: 768px) {
+    body { flex-direction: column; }
+    #map { order: 1; flex: none; height: 50vh; min-height: 220px; }
+    #sidebar { order: 2; width: 100%; min-width: 0; flex: 1; min-height: 0; border-right: 0; border-top: 1px solid var(--border); }
+    /* titel op telefoon compact tonen: anders ziet een bezoeker nergens wat de site is */
+    h1 { font-size: 16px; padding: 12px 16px 0; }
+    .sub { font-size: 13px; padding: 2px 16px 8px; }
+    .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    button.small, button.primary { padding: 11px 13px; font-size: 16px; }
+    input[type=text], input[type=number], select { padding: 11px; font-size: 17px; }
+    /* grotere letters op telefoonschermen */
+    h2 { font-size: 14px; }
+    section, #countrylist, #daylist, #nearbylist { font-size: 17px; }
+    .crow { font-size: 17px; padding: 7px 4px; }
+    .nrow .info b { font-size: 17px; }
+    .nrow .info span, .crow .pct, .day .meta, .day ol, .muted, label { font-size: 15px; }
+    .day h3 { font-size: 17px; }
+    .day a { font-size: 15px; }
+    .day ol { max-height: 200px; padding-left: 22px; }
+    /* bestemmingsnamen zelf goed leesbaar houden tijdens het rijden: groter en
+       feller dan de rest van de (bewust gedempte) route-details */
+    .day ol li { margin-bottom: 10px; font-size: 19px; color: var(--text); line-height: 1.3; }
+    .day ol li.done { color: var(--green); }
+    /* pijltjes/kruisjes voor stops verplaatsen/verwijderen: veel groter tikvlak */
+    .exbtn { font-size: 20px; padding: 6px 9px; line-height: 1; }
+    .stat b { font-size: 26px; }
+    .stat span { font-size: 13px; }
+    #lastvisit { font-size: 13px !important; }
+    .gmapslink { padding: 14px 10px; font-size: 17px; }
+    /* popup-knoppen bewust compacter: anders past de popup niet meer in de kleine
+       kaarthoogte op mobiel (was oorzaak van "popup te hoog in beeld") */
+    .leaflet-popup-content button.small { padding: 7px 9px; font-size: 13px; }
+    .leaflet-popup-content .gmapslink { padding: 10px 10px; font-size: 14px; }
+    .leaflet-popup-content b { font-size: 15px; }
+    .leaflet-popup-content { font-size: 13px; }
+  }
+  /* Achtergrondkaart temperen zodat de rode en groene stippen eruit springen.
+     Donkere modus is dezelfde kaart, omgekeerd — geen tweede tegelbron nodig. */
+  .leaflet-tile-pane { filter: saturate(0.5) brightness(1.04); }
+  body.kaart-donker .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95); }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <h1>Supercharger Hunter 2026</h1>
+  <p class="sub">Tesla Supercharger Challenge, Europe</p>
+
+  <section class="authonly">
+    <h2>On the road</h2>
+    <button class="primary" id="nearby-btn" style="margin-top:0">Nearest unvisited</button>
+    <div id="nearbylist"></div>
+  </section>
+
+  <section class="guestonly">
+    <p class="muted" style="margin:0;font-size:13px;line-height:1.5">
+      The standings are private. The map below shows every European Supercharger;
+      which of them have been visited is only visible after logging in.
+    </p>
+  </section>
+
+  <section class="authonly">
+    <div class="statgrid">
+      <div class="stat"><b id="st-visited">0</b><span>visited</span></div>
+      <div class="stat"><b id="st-todo">0</b><span>not yet visited</span></div>
+      <div class="stat"><b id="st-target">1000</b><span>goal</span></div>
+    </div>
+    <div class="progressbar"><div id="st-bar" style="width:0%"></div></div>
+    <div id="lastvisit" class="muted" style="margin-top:6px; font-size:11px;"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--green)"></span>visited</span>
+      <span><span class="dot" style="background:var(--accent)"></span>to visit</span>
+    </div>
+    <label style="margin-top:8px">Show</label>
+    <select id="f-status-public">
+      <option value="todo">Not yet visited</option>
+      <option value="visited">Visited</option>
+      <option value="all" selected>All</option>
+    </select>
+  </section>
+
+  <section class="authonly">
+    <h2>Filter</h2>
+    <input type="text" id="search" placeholder="Search location or city…">
+    <label>Countries (click to filter, progress per country)</label>
+    <div id="countrylist"></div>
+  </section>
+
+  <section class="authonly">
+    <h2>Day route planner</h2>
+    <div class="muted">Starting point: click the map while holding <b>Shift</b>, or choose “Start here” in a location popup.</div>
+    <div id="startinfo"></div>
+    <div class="row">
+      <div><label>Days</label><input type="number" id="p-days" value="5" min="1" max="25"></div>
+      <div><label>Hours/day</label><input type="number" id="p-hours" value="12" min="4" max="16"></div>
+      <div><label>Min/stop</label><input type="number" id="p-charge" value="8" min="3" max="45"></div>
+    </div>
+    <div class="row">
+      <div><label>Avg. speed (km/h)</label><input type="number" id="p-speed" value="65" min="50" max="120"></div>
+      <div><label>Road factor</label><input type="number" id="p-factor" value="1.3" step="0.05" min="1" max="1.6"></div>
+    </div>
+    <div class="row">
+      <div><label>Max detour per stop (km, optional)</label><input type="number" id="p-maxdetour" placeholder="off" min="1" step="5"></div>
+    </div>
+    <div class="muted" style="margin-top:2px">Skips stops that would pull the route too far off its main path. It keeps the core of a dense area instead of criss-crossing the whole region. Leave empty to include everything that fits the time budget.</div>
+    <label style="display:flex;align-items:center;gap:6px;margin-top:8px;color:var(--text)">
+      <input type="checkbox" id="p-loop"> End back at starting point (loop)
+    </label>
+    <label style="display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--text)">
+      <input type="checkbox" id="p-view"> Only within current map view
+    </label>
+    <label style="display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--text)">
+      <input type="checkbox" id="p-noroutes" checked> Exclude stops already in other saved routes
+    </label>
+    <label>Limit to countries (empty = all, use country filter above)</label>
+    <label>Custom overnight stops (optional; with loop on, the last day returns to start)</label>
+    <div id="overnightlist" class="muted"></div>
+    <div id="excludedinfo" class="muted" style="margin-top:4px"></div>
+    <button class="primary" id="p-plan">Plan route</button>
+    <button class="small" id="p-clear" style="margin-top:6px">Clear route</button>
+  </section>
+
+  <section class="authonly">
+    <h2>Custom route</h2>
+    <div id="manuallist"></div>
+  </section>
+
+  <section class="authonly">
+    <h2>Planned days</h2>
+    <div id="daylist" class="muted">No route planned yet.</div>
+  </section>
+
+  <section class="authonly">
+    <h2>Saved routes</h2>
+    <button class="small" id="saveroute">Save current route</button>
+    <div id="savedlist" style="margin-top:8px"></div>
+    <div id="routesyncnote" class="muted" style="margin-top:6px"></div>
+  </section>
+
+  <section>
+    <h2>Account</h2>
+    <div id="authbox" class="muted">Connecting…</div>
+  </section>
+
+  <section class="authonly">
+    <h2>Data</h2>
+    <div class="row">
+      <button class="small" id="exp-csv">Export CSV</button>
+      <button class="small" id="exp-json">Backup JSON</button>
+      <button class="small" id="imp-json">Restore backup</button>
+    </div>
+    <button class="small" id="sync-link" style="margin-top:6px;width:100%">Sync link for visited locations (for your other device)</button>
+    <input type="file" id="imp-file" accept=".json" style="display:none">
+    <div id="syncstatus" class="muted" style="margin-top:8px">Sync: connecting…</div>
+    <div class="muted" style="margin-top:8px">Visit status syncs live across all your devices. The JSON backup remains as an extra safety net.</div>
+  </section>
+
+  <section class="authonly">
+    <h2>Overzichtskaarten</h2>
+    <a href="routes-overzicht.html" style="display:block;text-align:center;text-decoration:none;padding:7px 0;background:var(--panel2);border-radius:6px;color:var(--text);margin-bottom:6px">Alle opgeslagen routes op één kaart</a>
+    <a href="projectie.html" style="display:block;text-align:center;text-decoration:none;padding:7px 0;background:var(--panel2);border-radius:6px;color:var(--text);margin-bottom:6px">Projectie: stand ná alle geplande routes</a>
+  </section>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<!-- Bewust géén slot.js hier: de startpagina gaat gewoon open met de kaart van alle
+     Europese Superchargers. Wat een gast NIET ziet: de tussenstand, de voortgang per
+     land, de laatst bezochte paal, de bezocht-kleuren op de kaart en de routes.
+     Let op: dit scherm is de tweede verdediging, niet de eerste. De eerste is de
+     RLS-policy op "visits" en "routes" in Supabase — zonder die policies is alles
+     via de REST-API alsnog anoniem op te halen, hoe de pagina er ook uitziet. -->
+
+<script src="../data.js"></script>
+<script src="../tarieven.js"></script>
+<script>
+// ---------- pictogrammen ----------
+// Kleine eigen SVG-set in plaats van emoji: ziet er op elk toestel hetzelfde uit
+// en schermlezers lezen geen "maansikkel" voor.
+const IC = {
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  nav: '<path d="M3 11l18-8-8 18-2-8z"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+// ---------- state ----------
+// site-key (genormaliseerde naam) i.p.v. numeriek site-id: dat id is alleen een
+// array-index in data.js en verschuift bij elke build-master.js-ververing (nieuwe
+// locaties schuiven latere indices op) — met een numerieke sleutel in localStorage
+// zou een oude override na zo'n ververing op een heel andere, willekeurige locatie
+// terechtkomen zodra hij naar de cloud wordt gesynchroniseerd. Naam ligt vast.
+const LS_KEY = 'sc_visited_overrides_v2';
+const siteKey = s => s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const keyToSite = new Map(SITES.map(s => [siteKey(s), s]));
+let overrides = {};   // per site-key: { v: bezocht, t: tijdstip van de wijziging }
+try { overrides = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) {}
+// eenmalige migratie vanaf het oude, op site-id gebaseerde formaat: een id-sleutel
+// kan hier niet betrouwbaar herleid worden naar de juiste locatie (dat vereist de
+// data.js-versie van tóen), dus die entries worden overgeslagen — de cloud (Supabase)
+// blijft de bron van waarheid en vult dit apparaat bij initSync() gewoon weer aan.
+try {
+  const oud = JSON.parse(localStorage.getItem('sc_visited_overrides_v1')) || {};
+  if (Object.keys(oud).length) console.warn(`${Object.keys(oud).length} oude id-gebaseerde override(s) genegeerd bij migratie naar naam-sleutels — cloud vult dit aan.`);
+} catch (e) {}
+// migratie van oud formaat (kale true/false zonder tijdstempel)
+for (const k of Object.keys(overrides)) {
+  if (typeof overrides[k] !== 'object') overrides[k] = { v: overrides[k], t: '1970-01-01T00:00:00Z' };
+}
+const ovVal = o => (o && typeof o === 'object') ? o.v : o;
+const ovTime = o => (o && typeof o === 'object' && o.t) ? o.t : '1970-01-01T00:00:00Z';
+// Locaties worden in de bron soms hernoemd (Lübeck, Germany → Lübeck - Stockelsdorf).
+// Een afvinking staat dan nog op de oude sleutel en past nergens meer op, waardoor
+// een bezoek stilzwijgend verdwijnt bij de eerstvolgende data-ververs. Deze tabel
+// houdt oude sleutels geldig: oud → nieuw.
+const SLEUTEL_ALIAS = {
+  'lubeck germany': 'lubeck germany stockelsdorf',
+  'lubeck germany danischburger landstra e': 'lubeck germany danischburg',
+  'rijeka croatia south': 'vrata jadrana croatia south',
+  'hamburg eidelstedt germany': 'hamburg germany eidelstedt',
+  'rijeka croatia north': 'vrata jadrana croatia north',
+  'hamburg heimfeld germany': 'hamburg germany heimfeld',
+  'rade appel germany': 'neu wulmstorf germany',
+  'hanau germany': 'hanau germany steinheimer vorstadt',
+  'tocksfors west sweden': 'tocksfors sweden handelspark',
+  'hamburg sc germany': 'hamburg germany wandsbek sc',
+  'bergamo dalmine italy': 'dalmine italy',
+  'augsburg germany': 'augsburg germany oberhausen',
+  'hamburg germany eez': 'hamburg germany osdorf',
+  'leipzig seehausen germany': 'leipzig germany seehausen',
+  'hamburg hohenfelde germany': 'hamburg germany hohenfelde',
+  'dusseldorf germany ando campus': 'dusseldorf germany mercedesstra e',
+  // verversing 8 nov 2026 (supercharge.info hernoemde 27 palen)
+  'lyngdal handelspark norway': 'lyngdal norway',
+  'ornskoldsvik skidbacken sweden': 'ornskoldsvik sweden skidbacken',
+  'svenstrup j denmark': 'svenstrup denmark',
+  'sodertalje moraberg sweden': 'sodertalje sweden moraberg',
+  'linz austria semmelweisstra e': 'linz austria',
+  'istanbul turkiye gurpinar road': 'istanbul turkiye gurpinar rd',
+  'bochum germany': 'bochum germany riemker str',
+  'porsgrunn norway': 'porsgrunn norway downtown',
+  'munchen germany motorworld': 'munchen germany freimann',
+  'bielefeld beckhaus center germany': 'bielefeld germany beckhausstra e',
+  'munchen germany riem arcaden': 'munchen germany riem',
+  'bourges france chem le vallon': 'bourges france chemin le vallon',
+  'trondheim norway traante': 'trondheim norway',
+  'trondheim lade norway': 'trondheim norway',
+  'munchen germany pasing arcaden': 'munchen germany pasing',
+  'bochum germany ruhr park': 'bochum germany am einkaufszentrum',
+  'munchen germany hirschau': 'munchen germany die hirschau',
+  'grong norway kraangke': 'grong norway',
+  'spydeberg jaren norway': 'spydeberg norway jaren',
+  'voss skulestadmo norway': 'voss norway skulestadmo',
+  'steinkjer nord norway stientje noerhte': 'steinkjer nord norway',
+  'gothenburg hogsbo sweden': 'gothenburg sweden hogsbo',
+  'munchen oez germany': 'munchen germany moosach',
+  'oppdal oppdalsporten norway': 'oppdal norway oppdalsporten',
+  'koln carlswerk sc germany': 'koln germany carlswerk sc',
+  'bucharest romania bulevardul pierre de coubertin': 'bucharest romania mega mall',
+  'koln bonn airport germany': 'koln germany flughafen',
+};
+// omgekeerd opzoeken: welke oude sleutels wijzen naar deze locatie?
+const aliasNaarOud = new Map();
+for (const [oud, nieuw] of Object.entries(SLEUTEL_ALIAS)) {
+  if (!aliasNaarOud.has(nieuw)) aliasNaarOud.set(nieuw, []);
+  aliasNaarOud.get(nieuw).push(oud);
+}
+// de override die voor deze locatie geldt: eigen sleutel eerst, anders een oude naam
+function overrideVoor(s) {
+  const k = siteKey(s);
+  if (k in overrides) return overrides[k];
+  for (const oud of (aliasNaarOud.get(k) || [])) if (oud in overrides) return overrides[oud];
+  return undefined;
+}
+const isVisited = s => { const o = overrideVoor(s); return o === undefined ? s.visited : ovVal(o); };
+const saveOverrides = () => localStorage.setItem(LS_KEY, JSON.stringify(overrides));
+
+let activeCountries = new Set();   // leeg = alle
+let searchTerm = '';
+let statusFilter = 'all';
+let startPoint = null;             // {lat, lng, label}
+let routeLayers = [];
+let plannedDays = [];
+
+// ---------- undo voor route-wijzigingen ----------
+// Sommige route-acties (verwijderen/toevoegen/verplaatsen/omdraaien van stops)
+// muteren de bestaande dag-objecten in place, dus een simpele referentie naar
+// plannedDays bewaren is niet genoeg — vandaar een echte (ondiepe) kopie per stap.
+let routeHistory = [];
+function cloneDays(days) {
+  return days.map(d => ({ stops: d.stops.slice(), km: d.km, min: d.min, start: d.start, endPoint: d.endPoint, back: d.back,
+                          avoidTolls: d.avoidTolls, _tolStops: d._tolStops ? d._tolStops.map(x => ({ ...x })) : null }));
+}
+function snapshotRoute() {
+  if (!plannedDays.length) return;
+  routeHistory.push(cloneDays(plannedDays));
+  if (routeHistory.length > 15) routeHistory.shift();   // geheugen begrenzen
+}
+function undoRoute() {
+  if (!routeHistory.length) return;
+  plannedDays = routeHistory.pop();
+  drawRoute();
+  renderDays();
+}
+
+// ---------- kaart ----------
+// Neutraal overzicht van Europa: gasten zien niet waar de route begint. Na het inloggen
+// springt de kaart naar het eigen startpunt (zie renderAuth).
+// tolerance: het tikvlak rond een stip is 5px groter dan wat je ziet, zodat de kleinere
+// stippen bij uitzoomen op de telefoon net zo makkelijk te raken blijven
+const map = L.map('map', { preferCanvas: true, renderer: L.canvas({ tolerance: 5 }) }).setView([48.5, 7.5], 5);
+// CARTO vereist sinds september 2026 een API-sleutel: hun tegels komen nog binnen
+// met status 200 en een geldige PNG, maar met "API KEY REQUIRED" er dwars overheen.
+// Dat is niet aan de statuscode te zien, alleen aan de pixels — op een oceaantegel,
+// die effen hoort te zijn, telden we 12 kleuren. Beide CARTO-stijlen zijn aangetast,
+// dus binnen CARTO van stijl wisselen lost niets op.
+//
+// OpenStreetMap heeft geen sleutel nodig en is schoon (1 kleur op open zee). Licht
+// en donker komen van dezelfde bron; het verschil maakt een CSS-filter op het
+// tegelvlak. Dat scheelt meteen een tweede externe afhankelijkheid.
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = '&copy; OpenStreetMap-bijdragers';
+let mapStyle = localStorage.getItem('sc_map_style') || 'light';
+let tileLayer = L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19 }).addTo(map);
+// licht/donker via een filter op het tegelvlak i.p.v. een tweede tegelbron
+const pasKaartstijlToe = () => document.body.classList.toggle('kaart-donker', mapStyle === 'dark');
+pasKaartstijlToe();
+
+const MapStyleControl = L.Control.extend({
+  options: { position: 'bottomleft' },
+  onAdd: () => {
+    const btn = L.DomUtil.create('button', '');
+    btn.id = 'mapstylebtn';
+    btn.innerHTML = mapStyle === 'dark' ? ic('sun') : ic('moon');
+    btn.title = 'Wissel kaartstijl (gedetailleerd/donker)';
+    btn.onclick = () => {
+      mapStyle = mapStyle === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('sc_map_style', mapStyle);
+      pasKaartstijlToe();
+      btn.innerHTML = mapStyle === 'dark' ? ic('sun') : ic('moon');
+    };
+    return btn;
+  }
+});
+map.addControl(new MapStyleControl());
+
+// ververs-knop als kaart-knop rechtsonder (blokkeert zo geen popup-kruisjes)
+const ReloadControl = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd: () => {
+    const btn = L.DomUtil.create('button', '');
+    btn.id = 'reloadbtn';
+    btn.innerHTML = '↻';
+    btn.title = 'Refresh the app (resets route settings)';
+    btn.onclick = () => location.reload();
+    return btn;
+  }
+});
+map.addControl(new ReloadControl());
+
+const markers = new Map();
+// popup altijd volledig in beeld: Leaflet's eigen, beproefde autoPan gebruiken
+// (een eigen handmatige berekening bleek op echte mobiele toestellen onbetrouwbaar
+// door de meebewegende adresbalk van mobiel Safari, die de zichtbare hoogte
+// laat verschillen van wat JS op dat moment meet)
+const POPUP_OPTS = { autoPan: false, maxWidth: 280 };
+// popup altijd gecentreerd in de kaart, ongeacht waar de marker staat: na het
+// openen de werkelijke popuphoogte meten en de kaart zo verschuiven dat het
+// MIDDEN van de popup precies op het midden van de kaart valt.
+function centerPopup(popup) {
+  const el = popup.getElement();
+  const mapEl = document.getElementById('map');
+  if (!el || !mapEl || !el.isConnected) return;
+  const popupHeight = el.offsetHeight || 250;
+  const tipHeight = 17;   // hoogte van het driehoekje dat naar de marker wijst
+  const mapSize = map.getSize();
+  const anker = map.latLngToContainerPoint(popup.getLatLng());
+  const doelX = mapSize.x / 2;
+  const doelY = mapSize.y / 2 + tipHeight + popupHeight / 2;
+  const dx = anker.x - doelX, dy = anker.y - doelY;
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) map.panBy([dx, dy], { animate: false });
+}
+// setTimeout i.p.v. requestAnimationFrame: rAF wordt door browsers gepauzeerd
+// zodra het tabblad niet op de voorgrond is, setTimeout blijft altijd werken.
+// Twee pogingen: direct (meestal al genoeg) en nogmaals na 150ms als vangnet.
+map.on('popupopen', e => {
+  centerPopup(e.popup);
+  setTimeout(() => centerPopup(e.popup), 150);
+});
+window.addEventListener('resize', () => map.invalidateSize());
+setTimeout(() => map.invalidateSize(), 400);   // maat corrigeren na eerste layout (iPhone)
+// stipgrootte schaalt mee met de zoom: klein over heel Europa (minder overlap),
+// de oude maat van 7 zodra je op stadsniveau inzoomt
+function markerRadius() {
+  const z = map.getZoom();
+  return z <= 4 ? 3.5 : z === 5 ? 4.5 : z === 6 ? 5.5 : z === 7 ? 6.5 : 7;
+}
+const markerWeight = () => (map.getZoom() <= 5 ? 1 : 2);
+function markerStyle(s) {
+  return {
+    radius: markerRadius(), weight: markerWeight(),
+    // gasten zien één neutrale kleur: de bezochte status is de stand, en die is privé
+    fillColor: !document.body.classList.contains('ingelogd') ? '#7c8694'
+             : isVisited(s) ? '#2ecc71' : '#e82127',
+    color: '#0008', fillOpacity: 0.9
+  };
+}
+// ---------- laadtarieven ----------
+// Handmatig afgelezen uit de Tesla-app (tarieven.js). Toont wat je nú betaalt en,
+// als er een goedkoper tijdvak is, tot hoe laat dat loopt — dat is het getal waar
+// je 's ochtends op stuurt.
+const tariefPerKey = new Map((typeof TARIEVEN !== 'undefined' ? TARIEVEN : []).map(t => [
+  t.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(), t]));
+const tariefVoor = s => tariefPerKey.get(siteKey(s));
+function prijsOp(t, uur) {
+  if (!t) return null;
+  if (t.vast != null) return t.vast;
+  const b = t.bands.find(([a, z]) => uur >= a && uur < z);
+  return b ? b[2] : null;
+}
+// het goedkoopste tijdvak dat vanaf 4 uur 's ochtends loopt, en tot hoe laat
+function ochtenddal(t) {
+  if (!t || t.vast != null) return null;
+  const ochtend = t.bands.filter(([a, z]) => a >= 4 && a < 12).sort((x, y) => x[0] - y[0])[0];
+  if (!ochtend) return null;
+  const piek = Math.max(...t.bands.map(b => b[2]));
+  return ochtend[2] < piek ? { prijs: ochtend[2], tot: ochtend[1], piek } : null;
+}
+function tariefRegel(s) {
+  const t = tariefVoor(s);
+  if (!t) return '';
+  const nu = new Date().getHours();
+  const p = prijsOp(t, nu);
+  if (t.vast != null) return `<div style="margin-top:4px"><b>€${t.vast.toFixed(2)}</b>/kWh · vast tarief</div>`;
+  const dal = ochtenddal(t);
+  const kleur = dal && p <= dal.prijs ? '#2ecc71' : '#f59e0b';
+  return `<div style="margin-top:4px">nu <b style="color:${kleur}">€${p.toFixed(2)}</b>/kWh` +
+    (dal ? ` · dal <b>€${dal.prijs.toFixed(2)}</b> tot <b>${String(dal.tot).padStart(2, '0')}:00</b>` : '') + `</div>`;
+}
+
+function popupHtml(s) {
+  const v = isVisited(s);
+  let info = `<b>${s.name}</b><br>
+    <span style="color:var(--muted)">${s.address}, ${s.city}, ${s.stalls ?? '?'} stalls ${s.version || ''}, ${s.kw ?? '?'} kW</span>
+    ${tariefRegel(s)}`;
+  // gasten krijgen alleen de feiten over de paal zelf, geen bezocht-status
+  if (!document.body.classList.contains('ingelogd')) return info;
+  info += `<br><span style="color:${v ? 'var(--green)' : 'var(--accent)'}">${v ? 'Visited' : 'Not yet visited'}</span>`;
+  return `${info}
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
+      <button class="small" onclick="toggleVisited(${s.id})">${v ? 'Mark as not visited' : 'Mark as visited'}</button>
+      <button class="small" onclick="setStartFromSite(${s.id})">Start here</button>
+      <button class="small" onclick="routeAdd(${s.id})">${typeof manualRoute !== 'undefined' && manualRoute.includes(s.id) ? 'Remove from route' : 'Add to route'}</button>
+      ${typeof plannedDays !== 'undefined' && plannedDays.length ? `<button class="small" onclick="routePlanToggle(${s.id})">${plannedDays.some(d => d.stops.some(x => x.id === s.id)) ? 'Remove from day plan' : 'Add to day plan'}</button>` : ''}
+      <button class="small" onclick="setOvernight(${s.id})">Overnight here</button>
+      ${!v ? `<button class="small" onclick="excludeSite(${s.id})">${typeof excluded !== 'undefined' && excluded.has(s.id) ? 'Include again' : 'Skip'}</button>` : ''}
+    </div>
+    <a class="gmapslink" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}" target="_blank">Open in Google Maps</a>`;
+}
+for (const s of SITES) {
+  const m = L.circleMarker([s.lat, s.lng], markerStyle(s)).bindPopup(() => popupHtml(s), POPUP_OPTS);
+  markers.set(s.id, m);
+}
+map.on('zoomend', () => {
+  const r = markerRadius(), w = markerWeight();
+  for (const m of markers.values()) { m.setRadius(r); m.setStyle({ weight: w }); }
+});
+
+function siteMatchesFilter(s) {
+  // status-schakelaar werkt voor iedereen; land/zoek-filters hebben geen UI voor
+  // gasten (blijven dus altijd leeg/inert), dus die regels raken gasten niet
+  // de status-schakelaar is voor gasten verborgen; hier ook hard dichtzetten zodat
+  // een bewerkte DOM er niets mee kan
+  if (!document.body.classList.contains('ingelogd')) return true;
+  if (statusFilter === 'todo' && isVisited(s)) return false;
+  if (statusFilter === 'visited' && !isVisited(s)) return false;
+  if (activeCountries.size && !activeCountries.has(s.country)) return false;
+  if (searchTerm && !(s.name + ' ' + s.city).toLowerCase().includes(searchTerm)) return false;
+  return true;
+}
+function refreshMarkers() {
+  for (const s of SITES) {
+    const m = markers.get(s.id);
+    const show = siteMatchesFilter(s);
+    if (show && !map.hasLayer(m)) m.addTo(map);
+    if (!show && map.hasLayer(m)) map.removeLayer(m);
+    if (show) m.setStyle(markerStyle(s));
+  }
+  refreshStats();
+}
+
+window.toggleVisited = function(id) {
+  const s = SITES[id];
+  const wordtBezocht = !isVisited(s);
+  if (!confirm(`${s.name}\n${wordtBezocht ? 'Mark as VISITED?' : 'Reset to NOT visited?'}`)) return;
+  const nu = new Date().toISOString();
+  // wijziging mét tijdstempel bewaren (ook als hij gelijk is aan het databestand),
+  // zodat "nieuwste wijziging wint" over apparaten heen werkt
+  overrides[siteKey(s)] = { v: wordtBezocht, t: nu };
+  saveOverrides();
+  markers.get(id).setPopupContent(popupHtml(s));
+  refreshMarkers();
+  renderLastVisit();
+  if (plannedDays.length) renderDays();   // doorstreping + volgende-stop-knop bijwerken
+  pushVisit(s);                            // direct naar de cloud (live-sync)
+};
+
+window.setStartFromSite = function(id) {
+  const s = SITES[id];
+  setStart(s.lat, s.lng, s.name);
+  map.closePopup();
+};
+
+map.on('click', e => {
+  if (e.originalEvent.shiftKey) setStart(e.latlng.lat, e.latlng.lng, 'Custom point');
+});
+
+let startMarker = null;
+// Het startpunt is in de praktijk "thuis": alleen tonen aan de ingelogde gebruiker.
+function toonStartMarker() {
+  if (!startMarker) return;
+  const ingelogd = document.body.classList.contains('ingelogd');
+  if (ingelogd && !map.hasLayer(startMarker)) startMarker.addTo(map);
+  if (!ingelogd && map.hasLayer(startMarker)) map.removeLayer(startMarker);
+}
+function setStart(lat, lng, label) {
+  startPoint = { lat, lng, label };
+  if (startMarker) map.removeLayer(startMarker);
+  startMarker = L.marker([lat, lng]).bindTooltip('Start: ' + label);
+  toonStartMarker();
+  document.getElementById('startinfo').textContent = 'Start: ' + label + ` (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+}
+setStart(51.9225, 4.4792, 'Rotterdam (home)');
+
+// ---------- laatst bezochte locatie ----------
+// Bewust NIET apart bijgehouden ("laatste keer dat iets op bezocht werd gezet"),
+// want dat raakt stale zodra zo'n wijziging weer wordt teruggedraaid. In plaats
+// daarvan elke keer opnieuw afleiden uit de actuele bezoek-status + tijdstempels
+// — zo kan het label nooit een verouderde/teruggedraaide locatie blijven tonen.
+function computeLastVisit() {
+  let best = null;
+  for (const key of Object.keys(overrides)) {
+    const o = overrides[key];
+    const s = keyToSite.get(key);
+    if (!ovVal(o) || !s) continue;   // nu niet (meer) bezocht: telt niet mee
+    const t = ovTime(o);
+    if (t <= '1971') continue;                // geen echt tijdstip bekend (bv. oude sync-link)
+    if (!best || t > best.t) best = { name: s.name, t };
+  }
+  return best;
+}
+function renderLastVisit() {
+  const el = document.getElementById('lastvisit');
+  if (!el) return;
+  const lv = computeLastVisit();
+  if (!lv) { el.textContent = ''; return; }
+  // gasten zien hier niets: ook de laatst bezochte paal is onderdeel van de stand
+  if (!document.body.classList.contains('ingelogd')) { el.textContent = ''; return; }
+  const d = new Date(lv.t);
+  el.textContent = `Last visited: ${lv.name} · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+// ---------- statistieken & landenlijst ----------
+function refreshStats() {
+  const visited = SITES.filter(isVisited).length;
+  document.getElementById('st-visited').textContent = visited;
+  document.getElementById('st-todo').textContent = SITES.length - visited;
+  document.getElementById('st-bar').style.width = Math.min(100, visited / 1000 * 100) + '%';
+}
+function buildCountryList() {
+  const per = {};
+  for (const s of SITES) {
+    per[s.country] = per[s.country] || { total: 0, visited: 0 };
+    per[s.country].total++;
+    if (isVisited(s)) per[s.country].visited++;
+  }
+  const el = document.getElementById('countrylist');
+  el.innerHTML = '';
+  Object.entries(per).sort((a, b) => b[1].total - a[1].total).forEach(([c, v]) => {
+    const div = document.createElement('div');
+    div.className = 'crow' + (activeCountries.has(c) ? ' active' : '');
+    div.innerHTML = `<span>${c}</span><span class="pct">${v.visited}/${v.total}</span>`;
+    div.onclick = () => {
+      activeCountries.has(c) ? activeCountries.delete(c) : activeCountries.add(c);
+      buildCountryList(); refreshMarkers();
+    };
+    el.appendChild(div);
+  });
+}
+
+document.getElementById('search').addEventListener('input', e => { searchTerm = e.target.value.toLowerCase(); refreshMarkers(); });
+document.getElementById('f-status-public').addEventListener('change', e => { statusFilter = e.target.value; refreshMarkers(); });
+
+// ---------- routeplanner ----------
+const R = 6371;
+function hav(a, b) {
+  const dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180) * Math.cos(b.lat*Math.PI/180) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+// handmatig uitgesloten van planning — bewust niet opgeslagen:
+// een paginaverversing begint met een schone lei
+const excluded = new Set();
+localStorage.removeItem('sc_excluded_v1'); // opruimen van eerdere experimentele opslag
+let planBounds = null;        // kaartbegrenzing van de laatste expliciete planactie
+
+// eigen overnachtingen: nacht 1 = einde van dag 1, enz.
+let overnights = [];
+window.setOvernight = function(id) {
+  overnights.push(SITES[id]);
+  renderOvernights();
+  map.closePopup();
+};
+// overslaan/weer meenemen via de marker-popup; haalt hoogstens deze ene stop
+// uit de huidige route — de rest van de route blijft ongemoeid
+window.excludeSite = function(id) {
+  if (excluded.has(id)) excluded.delete(id); else excluded.add(id);
+  renderExcluded();
+  markers.get(id).setPopupContent(popupHtml(SITES[id]));
+  map.closePopup();
+  if (excluded.has(id) && plannedDays.some(d => d.stops.some(s => s.id === id))) removeStopFromRoute(id);
+};
+function renderOvernights() {
+  const el = document.getElementById('overnightlist');
+  if (!overnights.length) {
+    el.innerHTML = 'Click a marker and choose “Overnight here”. The first choice becomes night 1, the second night 2, etc.';
+    return;
+  }
+  el.innerHTML = '';
+  overnights.forEach((o, i) => {
+    const row = document.createElement('div');
+    row.className = 'nrow';
+    row.innerHTML = `<div class="info"><b>Night ${i+1}: ${o.name}</b></div><button class="small" title="Remove">✕</button>`;
+    row.querySelector('button').onclick = () => {
+      if (plannedDays.length) snapshotRoute();
+      overnights.splice(i, 1);
+      renderOvernights();
+      if (plannedDays.length) planRoute(true);
+    };
+    el.appendChild(row);
+  });
+}
+function renderExcluded() {
+  const el = document.getElementById('excludedinfo');
+  if (!excluded.size) { el.innerHTML = ''; return; }
+  el.innerHTML = `${excluded.size} location(s) excluded from planning · <a href="#" id="ex-reset" style="color:var(--link)">restore all</a>`;
+  document.getElementById('ex-reset').onclick = e => {
+    e.preventDefault();
+    excluded.clear();
+    renderExcluded();
+  };
+}
+
+function planRoute(reuseBounds = false, fixedPool = null) {
+  const days = +document.getElementById('p-days').value;
+  const hours = +document.getElementById('p-hours').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  const speed = +document.getElementById('p-speed').value;
+  const factor = +document.getElementById('p-factor').value;
+  const loop = document.getElementById('p-loop').checked;
+  const maxDetourKm = +document.getElementById('p-maxdetour').value || 0;
+
+  let pool;
+  if (fixedPool) {
+    pool = fixedPool.slice();   // vaste selectie: optimaliseren zonder toe te voegen
+  } else {
+    pool = SITES.filter(s => !isVisited(s) && !excluded.has(s.id));
+    if (document.getElementById('p-noroutes').checked) {
+      const reserved = sitesInOtherSavedRoutes();
+      pool = pool.filter(s => !reserved.has(s.id));
+    }
+    if (activeCountries.size) pool = pool.filter(s => activeCountries.has(s.country));
+    if (document.getElementById('p-view').checked) {
+      if (!reuseBounds || !planBounds) planBounds = map.getBounds();
+      pool = pool.filter(s => planBounds.contains([s.lat, s.lng]));
+    }
+    if (!pool.length) { alert('No unvisited locations within the filter.'); return; }
+    pool = pool.slice(); // kopie
+  }
+
+  const dayBudgetMin = hours * 60;
+  plannedDays = [];
+  // pure lus (zonder eigen overnachtingen): plan als gesloten ronde
+  if (loop && !overnights.length) {
+    planClosedLoop(pool, days, dayBudgetMin, chargeMin, speed, factor, maxDetourKm);
+    drawRoute();
+    renderDays(chargeMin, speed);
+    return;
+  }
+  // lus met een overnachting voor elke nacht: segmenten gezamenlijk optimaliseren
+  if (loop && overnights.length >= days - 1) {
+    planSegmentedLoop(pool, days, dayBudgetMin, chargeMin, speed, factor, maxDetourKm);
+    drawRoute();
+    renderDays(chargeMin, speed);
+    return;
+  }
+  let cur = { lat: startPoint.lat, lng: startPoint.lng };
+
+  for (let d = 0; d < days && pool.length; d++) {
+    // gewenste overnachting ná deze dag; bij een lus eindigt de laatste dag bij het startpunt
+    const homeEnd = loop && d === days - 1;
+    const nightly = overnights[d] || (homeEnd ? { lat: startPoint.lat, lng: startPoint.lng, name: startPoint.label || 'starting point' } : null);
+    const stops = [];
+    let usedMin = 0, distKm = 0;
+    while (pool.length) {
+      // dichtstbijzijnde volgende
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < pool.length; i++) {
+        const dd = hav(cur, pool[i]);
+        if (dd < bd) { bd = dd; bi = i; }
+      }
+      const legKm = bd * factor;
+      const legMin = legKm / speed * 60 + chargeMin;
+      // bij een eigen overnachting: rijtijd naar de slaapplek reserveren
+      const backMin = nightly ? hav(pool[bi], nightly) * factor / speed * 60 : 0;
+      if (usedMin + legMin + backMin > dayBudgetMin) break;
+      usedMin += legMin; distKm += legKm;
+      cur = pool[bi];
+      stops.push(pool[bi]);
+      pool.splice(bi, 1);
+    }
+    if (!stops.length) break;
+    // 2-opt verbetering binnen de dag (vaste start; vast eind bij eigen overnachting)
+    const prevDay = plannedDays[d-1];
+    const dayStart = d === 0 ? startPoint : (prevDay.endPoint || prevDay.stops[prevDay.stops.length-1]);
+    if (nightly) twoOptEnds(stops, dayStart, nightly);
+    else twoOpt(stops, dayStart, factor);
+    // stops die de dag te ver van zijn hoofdlijn trekken eruit halen — terug de pool in,
+    // zodat ze eventueel op een dag/plek passen waar ze wél binnen budget vallen
+    if (maxDetourKm) {
+      const { kept, removed } = trimDetours(stops, dayStart, nightly, factor, maxDetourKm);
+      if (removed.length) { stops.length = 0; stops.push(...kept); pool.push(...removed); }
+    }
+    // herbereken tijd/afstand na 2-opt
+    let km = 0, prev = dayStart;
+    for (const s of stops) { km += hav(prev, s) * factor; prev = s; }
+    if (nightly) km += hav(prev, nightly) * factor;
+    const min = km / speed * 60 + stops.length * chargeMin;
+    plannedDays.push({ stops, km, min, start: dayStart, endPoint: nightly, back: homeEnd && !overnights[d] });
+    cur = nightly || stops[stops.length - 1];
+  }
+  // opraap-ronde: overgeslagen locaties alsnog op het goedkoopste punt invoegen
+  // zolang het dagbudget het toelaat (vangt "rijdt er langs maar stopt niet" af)
+  for (const day of plannedDays) {
+    let changed = true;
+    while (changed && pool.length) {
+      changed = false;
+      const pts = day.endPoint ? [day.start, ...day.stops, day.endPoint] : [day.start, ...day.stops];
+      let best = null;
+      for (let p = 0; p < pool.length; p++) {
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const extra = (hav(pts[i], pool[p]) + hav(pool[p], pts[i+1]) - hav(pts[i], pts[i+1])) * factor;
+          if (!best || extra < best.extra) best = { p, i, extra };
+        }
+      }
+      if (best && (!maxDetourKm || best.extra <= maxDetourKm)) {
+        const extraMin = best.extra / speed * 60 + chargeMin;
+        if (day.min + extraMin <= dayBudgetMin) {
+          day.stops.splice(best.i, 0, pool[best.p]);
+          day.km += best.extra;
+          day.min += extraMin;
+          pool.splice(best.p, 1);
+          changed = true;
+        }
+      }
+    }
+  }
+  drawRoute();
+  renderDays(chargeMin, speed);
+}
+
+// verwijdert stops die de route te ver van zijn hoofdlijn trekken: herhaaldelijk
+// de stop met de hoogste "kost" (extra km t.o.v. rechtstreeks doorrijden zonder
+// die stop) eruit halen tot niemand meer boven de drempel zit. Werkt op een al
+// vaste volgorde (na 2-opt) — dit is een opschoning, geen herordening.
+function trimDetours(stops, start, end, factor, maxKm) {
+  let arr = stops.slice();
+  const removed = [];
+  let changed = true;
+  while (changed && arr.length) {
+    changed = false;
+    const pts = end ? [start, ...arr, end] : [start, ...arr];
+    let worstIdx = -1, worstCost = -Infinity;
+    for (let i = 1; i < pts.length - (end ? 1 : 0); i++) {
+      const prev = pts[i-1], next = pts[i+1];
+      const cost = next
+        ? (hav(prev, pts[i]) + hav(pts[i], next) - hav(prev, next)) * factor
+        : hav(prev, pts[i]) * factor;   // laatste stop zonder eindpunt: eigen dead-end-stuk is de kost
+      if (cost > worstCost) { worstCost = cost; worstIdx = i; }
+    }
+    if (worstIdx >= 0 && worstCost > maxKm) {
+      removed.push(arr[worstIdx - 1]);
+      arr.splice(worstIdx - 1, 1);
+      changed = true;
+    }
+  }
+  return { kept: arr, removed };
+}
+
+function twoOpt(stops, start, factor) {
+  const pts = [start, ...stops];
+  let improved = true, guard = 0;
+  while (improved && guard++ < 60) {
+    improved = false;
+    for (let i = 1; i < pts.length - 1; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i-1], b = pts[i], c = pts[j], d = pts[j+1];
+        const before = hav(a, b) + (d ? hav(c, d) : 0);
+        const after = hav(a, c) + (d ? hav(b, d) : 0);
+        if (after < before - 0.01) {
+          let lo = i, hi = j;
+          while (lo < hi) { [pts[lo], pts[hi]] = [pts[hi], pts[lo]]; lo++; hi--; }
+          improved = true;
+        }
+      }
+    }
+  }
+  stops.length = 0;
+  stops.push(...pts.slice(1));
+}
+
+// 2-opt met vaste start én vast eindpunt (voor dagen met een eigen overnachting)
+function twoOptEnds(stops, start, end) {
+  const pts = [start, ...stops, end];
+  let improved = true, guard = 0;
+  while (improved && guard++ < 60) {
+    improved = false;
+    for (let i = 1; i < pts.length - 2; i++) {
+      for (let j = i + 1; j < pts.length - 1; j++) {
+        if (hav(pts[i-1], pts[j]) + hav(pts[i], pts[j+1]) < hav(pts[i-1], pts[i]) + hav(pts[j], pts[j+1]) - 0.01) {
+          let lo = i, hi = j;
+          while (lo < hi) { [pts[lo], pts[hi]] = [pts[hi], pts[lo]]; lo++; hi--; }
+          improved = true;
+        }
+      }
+    }
+  }
+  stops.length = 0;
+  stops.push(...pts.slice(1, -1));
+}
+
+// Lus-planning: één grote gesloten ronde (heen- en terugweg via verschillende
+// corridors), daarna opgeknipt in dagen — zo hebben ook terugrij-dagen bezoeken.
+function planClosedLoop(pool, days, dayBudgetMin, chargeMin, speed, factor, maxDetourKm) {
+  const totalBudget = days * dayBudgetMin;
+  const tour = [];
+  let cur = startPoint, used = 0;
+  while (pool.length) {
+    let bi = -1, bd = Infinity, bs = Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const dd = hav(cur, pool[i]);
+      const sc = dd + 0.45 * hav(pool[i], startPoint);   // zwaartekracht rond start
+      if (sc < bs) { bs = sc; bd = dd; bi = i; }
+    }
+    const legMin = bd * factor / speed * 60 + chargeMin;
+    const backMin = hav(pool[bi], startPoint) * factor / speed * 60;
+    if (used + legMin + backMin > totalBudget) break;
+    used += legMin;
+    cur = pool[bi];
+    tour.push(pool[bi]);
+    pool.splice(bi, 1);
+  }
+  if (!tour.length) { alert('No loop fits within the time budget.'); return; }
+  twoOptClosed(tour);
+  // stops die de ronde te ver van zijn hoofdlijn trekken eruit halen — terug de
+  // pool in, zodat de opraap-ronde ze alsnog kan proberen (en opnieuw afwijst
+  // als ze nog steeds boven de drempel zitten)
+  if (maxDetourKm) {
+    const { kept, removed } = trimDetours(tour, startPoint, startPoint, factor, maxDetourKm);
+    if (removed.length) { tour.length = 0; tour.push(...kept); pool.push(...removed); }
+  }
+  // opraap-ronde over de hele ronde binnen het totaalbudget
+  const tourTime = () => {
+    let km = 0, prev = startPoint;
+    for (const s of tour) { km += hav(prev, s) * factor; prev = s; }
+    km += hav(prev, startPoint) * factor;
+    return km / speed * 60 + tour.length * chargeMin;
+  };
+  let changed = true;
+  while (changed && pool.length) {
+    changed = false;
+    const pts = [startPoint, ...tour, startPoint];
+    let best = null;
+    for (let p = 0; p < pool.length; p++)
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const extra = (hav(pts[i], pool[p]) + hav(pool[p], pts[i+1]) - hav(pts[i], pts[i+1])) * factor;
+        if (!best || extra < best.extra) best = { p, i, extra };
+      }
+    if (best && (!maxDetourKm || best.extra <= maxDetourKm) && tourTime() + best.extra / speed * 60 + chargeMin <= totalBudget) {
+      tour.splice(best.i, 0, pool[best.p]);
+      pool.splice(best.p, 1);
+      changed = true;
+    }
+  }
+  // opknippen in dagen — gebalanceerd: streef naar gelijke dagduur in plaats
+  // van dag 1 volproppen en de restjes naar de laatste dag schuiven
+  const streefMin = Math.min(dayBudgetMin, tourTime() / days + 1);
+  let day = { stops: [], km: 0, min: 0, start: startPoint };
+  let prev = startPoint;
+  for (let t = 0; t < tour.length; t++) {
+    const s = tour[t];
+    const legKm = hav(prev, s) * factor;
+    const legMin = legKm / speed * 60 + chargeMin;
+    const isLastDay = plannedDays.length === days - 1;
+    const backMin = isLastDay ? hav(s, startPoint) * factor / speed * 60 : 0;
+    const vol = day.min + legMin + backMin > dayBudgetMin || (!isLastDay && day.min + legMin > streefMin);
+    if (vol && day.stops.length) {
+      if (isLastDay) break;               // laatste dag zit echt vol: rest vervalt
+      plannedDays.push(day);
+      day = { stops: [], km: 0, min: 0, start: prev };
+      t--;                                 // zelfde stop opnieuw beoordelen op de nieuwe dag
+      continue;
+    }
+    day.stops.push(s);
+    day.km += legKm;
+    day.min += legMin;
+    prev = s;
+  }
+  const backKm = hav(prev, startPoint) * factor;
+  day.km += backKm;
+  day.min += backKm / speed * 60;
+  day.back = true;
+  day.endPoint = { lat: startPoint.lat, lng: startPoint.lng, name: startPoint.label || 'starting point' };
+  if (day.stops.length) plannedDays.push(day);
+}
+
+// Lus mét eigen overnachtingen: de ronde wordt opgedeeld in segmenten
+// (start→nacht1, nacht1→nacht2, …, laatste nacht→start) en alle locaties worden
+// via goedkoopste-invoeging verdeeld over het segment waar ze het beste passen.
+// Zo gaan corridor-locaties naar de terugweg als dat efficiënter is.
+function planSegmentedLoop(pool, days, dayBudgetMin, chargeMin, speed, factor, maxDetourKm) {
+  const home = { lat: startPoint.lat, lng: startPoint.lng, name: startPoint.label || 'starting point' };
+  const bounds = [home, ...overnights.slice(0, days - 1), home];
+  const segs = [];
+  for (let d = 0; d < bounds.length - 1; d++) {
+    const a = bounds[d], b = bounds[d+1];
+    const baseKm = hav(a, b) * factor;
+    segs.push({ a, b, stops: [], km: baseKm, min: baseKm / speed * 60 });
+  }
+  // goedkoopste-invoeging over alle segmenten, binnen het dagbudget per segment
+  let changed = true;
+  while (changed && pool.length) {
+    changed = false;
+    let best = null;
+    for (let p = 0; p < pool.length; p++) {
+      for (let g = 0; g < segs.length; g++) {
+        const seg = segs[g];
+        const pts = [seg.a, ...seg.stops, seg.b];
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const extra = (hav(pts[i], pool[p]) + hav(pool[p], pts[i+1]) - hav(pts[i], pts[i+1])) * factor;
+          const extraMin = extra / speed * 60 + chargeMin;
+          if (seg.min + extraMin <= dayBudgetMin && (!maxDetourKm || extra <= maxDetourKm) && (!best || extra < best.extra)) best = { p, g, i, extra, extraMin };
+        }
+      }
+    }
+    if (best) {
+      const seg = segs[best.g];
+      seg.stops.splice(best.i, 0, pool[best.p]);
+      seg.km += best.extra;
+      seg.min += best.extraMin;
+      pool.splice(best.p, 1);
+      changed = true;
+    }
+  }
+  // 2-opt-polijst per segment (vaste eindpunten) en tijden herberekenen
+  segs.forEach((seg, d) => {
+    if (seg.stops.length > 2) twoOptEnds(seg.stops, seg.a, seg.b);
+    let km = 0, prev = seg.a;
+    for (const s of seg.stops) { km += hav(prev, s) * factor; prev = s; }
+    km += hav(prev, seg.b) * factor;
+    plannedDays.push({
+      stops: seg.stops, km,
+      min: km / speed * 60 + seg.stops.length * chargeMin,
+      start: seg.a, endPoint: seg.b,
+      back: d === segs.length - 1,
+    });
+  });
+}
+
+// 2-opt op een gesloten ronde die begint en eindigt bij het startpunt
+function twoOptClosed(tour) {
+  const pts = [startPoint, ...tour];
+  const n = pts.length;
+  let improved = true, guard = 0;
+  while (improved && guard++ < 80) {
+    improved = false;
+    for (let i = 1; i < n - 1; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const a = pts[i-1], b = pts[i], c = pts[j], d = pts[(j+1) % n];
+        if (hav(a, c) + hav(b, d) < hav(a, b) + hav(c, d) - 0.01) {
+          let lo = i, hi = j;
+          while (lo < hi) { [pts[lo], pts[hi]] = [pts[hi], pts[lo]]; lo++; hi--; }
+          improved = true;
+        }
+      }
+    }
+  }
+  tour.length = 0;
+  tour.push(...pts.slice(1));
+}
+
+const dayColors = ['#3b82f6','#f59e0b','#a855f7','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6','#eab308','#8b5cf6',
+                   '#22d3ee','#fb7185','#4ade80','#fbbf24','#c084fc','#38bdf8','#fda4af','#a3e635','#fcd34d','#818cf8',
+                   '#67e8f9','#fda4af','#86efac','#fde047','#d8b4fe'];
+
+function drawRoute() {
+  routeLayers.forEach(l => map.removeLayer(l));
+  routeLayers = [];
+  plannedDays.forEach((day, i) => {
+    const pts = [[day.start.lat, day.start.lng], ...day.stops.map(s => [s.lat, s.lng])];
+    if (day.endPoint) pts.push([day.endPoint.lat, day.endPoint.lng]);
+    const line = L.polyline(pts, { color: dayColors[i % dayColors.length], weight: 3, opacity: 0.85 }).addTo(map);
+    day._line = line;
+    day.road = false;
+    routeLayers.push(line);
+    day.stops.forEach((s, j) => {
+      const badge = L.marker([s.lat, s.lng], {
+        icon: L.divIcon({ className: '', html: `<div style="background:${dayColors[i % dayColors.length]};color:var(--on-badge);font-size:10px;font-weight:700;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center">${j+1}</div>`, iconSize: [18,18] })
+      }).bindPopup(() => popupHtml(s), POPUP_OPTS).addTo(map);
+      routeLayers.push(badge);
+    });
+  });
+  if (routeLayers.length) map.fitBounds(L.featureGroup(routeLayers.filter(l => l instanceof L.Polyline)).getBounds().pad(0.1));
+  fetchRoadGeometry();
+}
+
+// echte weggeometrie + rijtijden per dag ophalen (OSRM / OpenStreetMap).
+// Async verfijning: de rechte lijnen worden vervangen zodra de data binnen is;
+// bij een storing blijven de rechte lijnen gewoon staan.
+let roadToken = 0;
+const osrmUrl = c => `https://router.project-osrm.org/route/v1/driving/${c}?overview=full&geometries=geojson&steps=false`;
+const puntStr = p => `${(+p.lng).toFixed(5)},${(+p.lat).toFixed(5)}`;
+
+// Douglas-Peucker: OSRM levert ~10.000 punten per dag, samen ruim 70.000 voor een
+// route als de Britse. Dat maakt de kaart op een telefoon traag terwijl je het
+// verschil niet ziet — 50 m tolerantie houdt de wegvorm en scheelt een factor 5.
+function vereenvoudig(pts, meters) {
+  if (pts.length < 3) return pts;
+  const tol = meters / 111320, k = Math.cos(pts[0][0] * Math.PI / 180);
+  const afst = (p, a, b) => {
+    const px = (p[1] - a[1]) * k, py = p[0] - a[0], bx = (b[1] - a[1]) * k, by = b[0] - a[0];
+    const L = bx * bx + by * by;
+    let t = L ? ((px * bx + py * by) / L) : 0; t = Math.max(0, Math.min(1, t));
+    const dx = px - t * bx, dy = py - t * by;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+  const rec = (s, e) => {
+    let max = 0, idx = -1;
+    for (let i = s + 1; i < e; i++) { const d = afst(pts[i], pts[s], pts[e]); if (d > max) { max = d; idx = i; } }
+    return max > tol ? rec(s, idx).slice(0, -1).concat(rec(idx, e)) : [pts[s], pts[e]];
+  };
+  return rec(0, pts.length - 1);
+}
+
+// Eén verzoek voor de hele dag is het snelst, maar OSRM struikelt soms over een
+// stop die op een ventweg ligt (Northampton Grange Park bijvoorbeeld): de losse
+// etappes lukken dan wel, de keten niet. Vandaar de terugval per etappe — dan
+// blijft hooguit één segment een rechte lijn in plaats van de hele dag.
+async function haalDag(pts) {
+  try {
+    const res = await fetch(osrmUrl(pts.map(puntStr).join(';')));
+    if (res.ok) {
+      const r = (await res.json()).routes?.[0];
+      if (r) return { km: r.distance / 1000, sec: r.duration, geo: r.geometry.coordinates.map(c => [c[1], c[0]]), heel: true };
+    }
+  } catch (e) { /* door naar de etappes */ }
+  let km = 0, sec = 0, geo = [], gelukt = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    try {
+      const res = await fetch(osrmUrl([pts[i], pts[i + 1]].map(puntStr).join(';')));
+      const r = res.ok ? (await res.json()).routes?.[0] : null;
+      if (r) {
+        km += r.distance / 1000; sec += r.duration; gelukt++;
+        const g = r.geometry.coordinates.map(c => [c[1], c[0]]);
+        geo = geo.length ? geo.concat(g.slice(1)) : g;
+        continue;
+      }
+    } catch (e) { /* deze etappe rechtdoor */ }
+    const a = [+pts[i].lat, +pts[i].lng], b = [+pts[i + 1].lat, +pts[i + 1].lng];
+    km += hav({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }) * 1.3;
+    geo = geo.length ? geo.concat([b]) : [a, b];
+    await new Promise(r2 => setTimeout(r2, 120));
+  }
+  return gelukt ? { km, sec, geo, heel: false, gelukt, totaal: pts.length - 1 } : null;
+}
+
+async function fetchRoadGeometry() {
+  const token = ++roadToken;
+  const chargeMin = +document.getElementById('p-charge').value;
+  for (const day of plannedDays) {
+    const pts = [day.start, ...day.stops];
+    if (day.endPoint) pts.push(day.endPoint);
+    if (pts.length < 2 || pts.length > 90) continue;
+    const uit = await haalDag(pts);
+    if (token !== roadToken) return;   // er is inmiddels een nieuwe route
+    if (!uit) continue;
+    day.km = uit.km;
+    day.min = uit.sec / 60 * 1.08 + day.stops.length * chargeMin;  // + marge voor tanken/afritten
+    day.road = true;
+    day.roadDeels = !uit.heel;
+    if (day._line) day._line.setLatLngs(vereenvoudig(uit.geo, 50));
+    await new Promise(r2 => setTimeout(r2, 350));   // netjes voor de gratis dienst
+  }
+  if (token === roadToken && plannedDays.length) renderDays();
+}
+
+function gmapsLinks(day) {
+  // Google Maps ondersteunt ~10 waypoints per link
+  const pts = [day.start, ...day.stops];
+  if (day.endPoint) pts.push(day.endPoint);
+  const mijdTol = day.avoidTolls ? '&avoid=tolls' : '';
+  const links = [];
+  for (let i = 0; i + 1 < pts.length; i += 9) {
+    const chunk = pts.slice(i, i + 10);
+    const origin = `${chunk[0].lat},${chunk[0].lng}`;
+    const dest = `${chunk[chunk.length-1].lat},${chunk[chunk.length-1].lng}`;
+    const wps = chunk.slice(1, -1).map(p => `${p.lat},${p.lng}`).join('|');
+    links.push(`https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}${wps ? '&waypoints=' + encodeURIComponent(wps) : ''}&travelmode=driving${mijdTol}`);
+  }
+  return links;
+}
+
+// Landen met afstandsafhankelijke tol (péage/pedaggio) — daar loont het om per dag
+// af te wegen. Vignetlanden (AT/CH/SI/HU) betaal je één keer, dus daar valt niets
+// te kiezen; tolvrije landen (DE/NL/BE/DK/LU) al helemaal niet.
+const TOLLANDEN = new Set(['France','Italy','Spain','Portugal','Croatia','Greece','Turkey','Serbia']);
+
+// Stops die fysiek óp een tol-verzorgingsplaats liggen: die zijn onbereikbaar
+// als je de tolweg mijdt, dus in het tolvrije scenario vallen ze weg.
+const opTolwegPlaats = s => /\baire\b|autogrill|area di servizio|\bservices\b/i.test(s.name || '');
+
+// Schat per dag wat tolvrij rijden kost. Alleen op lange trajecten levert een
+// autoroute echt tijd op: korte hops tussen nabijgelegen stops rijd je toch al
+// over secundaire wegen, en daar staat de tolpoort-overhead tegenover. In het
+// tolvrije scenario vervallen de stops op verzorgingsplaatsen — dat scheelt
+// laadtijd, wat het verschil deels (soms helemaal) compenseert.
+function tolAdvies(day) {
+  const F_AUTO = 1.25, F_VRIJ = 1.35, V_AUTO = 118, V_VRIJ = 68, V_AFRIT = 50, AFRIT_KM = 4, POORT_MIN = 1.5;
+  const inTolland = day.stops.filter(s => TOLLANDEN.has(s.country)).length;
+  if (!day.stops.length || inTolland / day.stops.length < 0.4) return null;   // niet relevant voor deze dag
+  const chargeMin = +document.getElementById('p-charge').value || 8;
+
+  function reistijd(stops, tolvrij) {
+    const pts = [day.start, ...stops, ...(day.endPoint ? [day.endPoint] : [])];
+    let t = 0, poorten = 0, langKm = 0, totKm = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const h = hav(pts[i], pts[i + 1]);
+      totKm += h;
+      if (h <= 40 || tolvrij) {
+        t += h * F_VRIJ / V_VRIJ;
+        if (h > 40) langKm += h;
+      } else {
+        langKm += h;
+        const hoofdrit = Math.max(0, h * F_AUTO - 2 * AFRIT_KM);
+        t += 2 * AFRIT_KM / V_AFRIT + hoofdrit / V_AUTO + 2 * POORT_MIN / 60;
+        poorten++;
+      }
+    }
+    return { t: t + stops.length * chargeMin / 60, poorten, langKm, totKm };
+  }
+
+  const vrijeStops = day.stops.filter(s => !opTolwegPlaats(s));
+  const metTol = reistijd(day.stops, false);
+  const zonderTol = reistijd(vrijeStops, true);
+  return {
+    extraUren: zonderTol.t - metTol.t,
+    poorten: metTol.poorten,
+    stopsKwijt: day.stops.length - vrijeStops.length,
+    pctLang: metTol.totKm ? Math.round(metTol.langKm / metTol.totKm * 100) : 0,
+  };
+}
+
+// Dag omzetten naar tolvrij (of terug). Tolvrij haalt meteen de stops weg die
+// fysiek op een verzorgingsplaats langs de tolweg liggen — die zijn zonder
+// tolweg niet te bereiken. Terugzetten herstelt ze op hun oude plek in de dag.
+function zetTolvrij(day, tolvrij) {
+  if (!!day.avoidTolls === !!tolvrij) return;
+  day.avoidTolls = tolvrij;
+  if (tolvrij) {
+    day._tolStops = [];
+    for (let i = day.stops.length - 1; i >= 0; i--) {
+      if (opTolwegPlaats(day.stops[i])) {
+        day._tolStops.unshift({ i, s: day.stops[i] });
+        day.stops.splice(i, 1);
+      }
+    }
+  } else if (day._tolStops) {
+    day._tolStops.forEach(({ i, s }) => day.stops.splice(i, 0, s));   // oplopende index: klopt bij terugplaatsen
+    day._tolStops = null;
+  }
+  recomputeDay(day);
+}
+
+function tolRegel(day) {
+  const t = tolAdvies(day);
+  if (!t) return '';
+  if (day.avoidTolls) {
+    const n = (day._tolStops || []).length;
+    return `<br><span style="color:var(--green)">Toll-free day${n ? ` · ${n} motorway-only stop${n === 1 ? '' : 's'} removed` : ''} · Maps routes around the tolls</span>`;
+  }
+  const min = Math.round(t.extraUren * 60);
+  const kosten = t.extraUren < 0.05 ? 'costs you nothing'
+    : t.extraUren < 1 ? `costs +${min} min`
+    : `costs +${t.extraUren.toFixed(1)} h`;
+  const kwijt = t.stopsKwijt
+    ? ` · you'd drop ${t.stopsKwijt} stop${t.stopsKwijt === 1 ? '' : 's'} sitting on the motorway itself`
+    : '';
+  const poorten = ` · ${t.poorten} toll gate${t.poorten === 1 ? '' : 's'}`;
+  if (t.extraUren < 0.5)
+    return `<br><span style="color:var(--green)">Toll-free ${kosten} here: skip the motorway${poorten} avoided${kwijt}</span>`;
+  if (t.extraUren < 1.5)
+    return `<br><span style="color:var(--text)">≈ Toll-free ${kosten} — your call${poorten}${kwijt}</span>`;
+  return `<br><span style="color:var(--accent)">Use the toll road: toll-free ${kosten} (${t.pctLang}% long-haul)${kwijt}</span>`;
+}
+
+function renderDays(chargeMin, speed) {
+  const el = document.getElementById('daylist');
+  if (!plannedDays.length) { el.innerHTML = '<span class="muted">No route planned yet.</span>'; return; }
+  el.innerHTML = '';
+  let totKm = 0, totStops = 0;
+  plannedDays.forEach((day, i) => {
+    totKm += day.km; totStops += day.stops.length;
+    const div = document.createElement('div');
+    div.className = 'day';
+    const links = gmapsLinks(day).map((u, j) => `<a href="${u}" target="_blank">Maps part ${j+1}</a>`).join('');
+    // knop alleen tonen waar tol daadwerkelijk speelt (tolAdvies geeft null in
+    // tolvrije landen en vignetlanden)
+    const aires = day.avoidTolls ? (day._tolStops || []).length : day.stops.filter(opTolwegPlaats).length;
+    const tolKnop = tolAdvies(day)
+      ? `<button class="small" data-toll="${i}" style="margin-left:8px" title="Switches the Maps links for this day and adds/removes the stops that sit on motorway service areas">${
+          day.avoidTolls
+            ? `Allow tolls${aires ? ` (restore ${aires} stop${aires === 1 ? '' : 's'})` : ''}`
+            : `Go toll-free${aires ? ` (drops ${aires} stop${aires === 1 ? '' : 's'})` : ''}`
+        }</button>`
+      : '';
+    div.innerHTML = `
+      <h3><span style="color:${dayColors[i % dayColors.length]}">● Day ${i+1}</span><span>${day.stops.length} stops</span></h3>
+      <div class="meta">${Math.round(day.km)} km · ${(day.min/60).toFixed(1)} h (driving + charging)${day.road ? (day.roadDeels ? ' · real roads (part straight-line)' : ' · real roads') : ' · straight-line'}<br>
+        Start: ${day.start.name || day.start.label || 'starting point'} · ${day.back ? 'ends back at starting point' : (day.endPoint ? 'overnight: ' + (day.endPoint.name || 'custom point') + ' (custom choice)' : 'overnight: ' + day.stops[day.stops.length-1].name)}${tolRegel(day)}</div>
+      <div>${links}${tolKnop}</div>
+      <ol>${day.stops.map(s => `<li class="${isVisited(s) ? 'done' : ''}">${s.name}
+        <button class="exbtn" data-mv="-1:${s.id}" title="Move earlier in the route">↑</button>
+        <button class="exbtn" data-mv="1:${s.id}" title="Move later in the route">↓</button>
+        <button class="exbtn" data-ex="${s.id}" title="Remove from route">✕</button></li>`).join('')}</ol>`;
+    el.appendChild(div);
+  });
+  el.querySelectorAll('[data-toll]').forEach(b => b.onclick = () => {
+    const d = plannedDays[+b.dataset.toll];
+    snapshotRoute();                       // stops verdwijnen/komen terug: undo mogelijk houden
+    zetTolvrij(d, !d.avoidTolls);
+    drawRoute();
+    renderDays();
+  });
+  el.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.ex;
+    excluded.add(id);
+    renderExcluded();
+    markers.get(id).setPopupContent(popupHtml(SITES[id]));
+    removeStopFromRoute(id);   // alleen deze stop eruit; de rest blijft staan
+  });
+  el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    const [dir, id] = b.dataset.mv.split(':');
+    moveStopInRoute(+id, +dir);
+  });
+  const sum = document.createElement('div');
+  sum.className = 'muted';
+  sum.style.marginBottom = '8px';
+  const kwhRit = Math.round(totKm * 0.16);
+  const kwhReg = totStops * 2;
+  const gedaan = plannedDays.flatMap(d => d.stops).filter(isVisited).length;
+  sum.innerHTML = `<b style="color:var(--text)">Total: ${totStops} locations (${gedaan} checked off), ${Math.round(totKm)} km</b><br>
+    Registration charging: ${kwhReg} kWh (2 kWh/stop) · driving consumption ±${kwhRit} kWh<br>
+    Cost ±€${Math.round(kwhReg * 0.40 + Math.max(0, kwhRit - kwhReg) * 0.35)} (Tesla €0.40 · bulk €0.35/kWh)`;
+  el.prepend(sum);
+  // two deliberate choices: only optimize the order (same stops),
+  // or re-plan and fill the freed-up time with new stops
+  const knoppen = document.createElement('div');
+  knoppen.className = 'row';
+  knoppen.style.marginBottom = '8px';
+  knoppen.innerHTML = `
+    <button class="small" id="rd-opt" title="Same stops, only the shortest order — adds nothing">Optimize order</button>
+    <button class="small" id="rd-bal" title="Keeps your visiting order exactly as it is — only moves the day boundaries so each day takes about the same time">Balance days</button>
+    <button class="small" id="rd-rev" title="Same stops per day, visited in reverse order — handy when roadworks cause congestion in one direction only">Reverse order</button>
+    <button class="small" id="rd-fill" title="Re-plans and fills free time with new stops; skipped locations remain excluded">Fill with new stops</button>`;
+  el.prepend(knoppen);
+  // na een trip: al bezochte stops eruit en de vrijgekomen tijd vullen met nieuwe
+  // locaties langs dezelfde route — alleen tonen als er iets te verversen valt
+  const alBezocht = plannedDays.flatMap(d => d.stops).filter(isVisited).length;
+  if (alBezocht) {
+    const ver = document.createElement('button');
+    ver.className = 'small';
+    ver.style.width = '100%';
+    ver.style.marginBottom = '8px';
+    ver.title = 'Removes the stops you have already visited and fills the freed-up time with new unvisited locations along this same route';
+    ver.textContent = `Refresh route (${alBezocht} visited stop${alBezocht === 1 ? '' : 's'} to drop)`;
+    ver.onclick = refreshRoute;
+    el.prepend(ver);
+  }
+  knoppen.querySelector('#rd-opt').onclick = optimizeCurrentRoute;
+  knoppen.querySelector('#rd-bal').onclick = balanceDays;
+  knoppen.querySelector('#rd-rev').onclick = reverseRoute;
+  // reuseBounds=false: gebruik de HUIDIGE kaartweergave, niet de vastgezette
+  // begrenzing van de vorige planactie — anders blijft een regio die je net
+  // buiten beeld hebt geschoven (om 'm uit te sluiten) toch meegenomen, want
+  // "Only within current map view" filtert dan op een verouderde begrenzing
+  knoppen.querySelector('#rd-fill').onclick = () => { snapshotRoute(); planRoute(false); };
+  // route-wijziging niet naar wens? één klik terug naar de vorige stand —
+  // dekt optimaliseren/omdraaien/aanvullen/stops toevoegen-verwijderen/nieuw plannen
+  if (routeHistory.length) {
+    const undoBtn = document.createElement('button');
+    undoBtn.className = 'small';
+    undoBtn.style.width = '100%';
+    undoBtn.style.marginBottom = '8px';
+    undoBtn.title = 'Revert the last route change (optimize, reverse, fill, add/remove stop, plan, overnight change)';
+    undoBtn.textContent = `Undo last change (${routeHistory.length})`;
+    undoBtn.onclick = undoRoute;
+    el.prepend(undoBtn);
+  }
+  // in de auto: één knop naar de eerstvolgende onbezochte stop van de route
+  const next = plannedDays.flatMap(d => d.stops).find(s => !isVisited(s));
+  const nav = document.createElement('button');
+  nav.className = 'primary';
+  nav.style.marginTop = '0';
+  nav.style.marginBottom = '8px';
+  if (next) {
+    nav.textContent = `Next stop: ${next.name}`;
+    // dezelfde tolkeuze aanhouden als de dag waarin deze stop valt
+    const dagVanNext = plannedDays.find(d => d.stops.some(s => s.id === next.id));
+    const mijdTol = dagVanNext && dagVanNext.avoidTolls ? '&avoid=tolls' : '';
+    nav.onclick = () => window.open(`https://www.google.com/maps/dir/?api=1&destination=${next.lat},${next.lng}&travelmode=driving${mijdTol}`, '_blank');
+  } else {
+    nav.textContent = 'All stops on this route checked off.';
+    nav.disabled = true;
+  }
+  el.prepend(nav);
+}
+
+// dag opnieuw doorrekenen op basis van de huidige planner-instellingen
+function recomputeDay(day) {
+  const speed = +document.getElementById('p-speed').value;
+  const factor = +document.getElementById('p-factor').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  let km = 0, prev = day.start;
+  for (const s of day.stops) { km += hav(prev, s) * factor; prev = s; }
+  if (day.endPoint) km += hav(prev, day.endPoint) * factor;
+  day.km = km;
+  day.min = km / speed * 60 + day.stops.length * chargeMin;
+}
+
+// Dag N vertrekt waar dag N-1 daadwerkelijk eindigt. Elke bewerking die de laatste
+// stop van een dag verandert (verwijderen, toevoegen, verplaatsen, verversen,
+// omdraaien) moet dit opnieuw koppelen — anders blijft de volgende dag vertrekken
+// vanaf het oude punt en ontstaat er een gat: de route lijkt dan dood te lopen.
+function relinkDayStarts() {
+  for (let i = 1; i < plannedDays.length; i++) {
+    const vorige = plannedDays[i - 1];
+    plannedDays[i].start = vorige.endPoint || vorige.stops[vorige.stops.length - 1];
+  }
+  plannedDays.forEach(recomputeDay);
+}
+
+// één stop uit de huidige route halen zónder de rest te wijzigen
+function removeStopFromRoute(id) {
+  snapshotRoute();
+  for (const day of plannedDays) {
+    const i = day.stops.findIndex(s => s.id === id);
+    if (i < 0) continue;
+    day.stops.splice(i, 1);
+    recomputeDay(day);
+    break;
+  }
+  plannedDays = plannedDays.filter(d => d.stops.length);
+  relinkDayStarts();
+  drawRoute();
+  renderDays();
+}
+
+// één losse bestemming toevoegen op het goedkoopste punt in de bestaande route
+function addStopToRoute(id) {
+  snapshotRoute();
+  const s = SITES[id];
+  const factor = +document.getElementById('p-factor').value;
+  const speed = +document.getElementById('p-speed').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  const dayBudgetMin = +document.getElementById('p-hours').value * 60;
+  excluded.delete(id);
+  renderExcluded();
+  let best = null;
+  plannedDays.forEach((day, di) => {
+    const pts = day.endPoint ? [day.start, ...day.stops, day.endPoint] : [day.start, ...day.stops];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const extra = (hav(pts[i], s) + hav(s, pts[i+1]) - hav(pts[i], pts[i+1])) * factor;
+      if (!best || extra < best.extra) best = { di, i, extra };
+    }
+    if (!day.endPoint) {   // ook simpelweg achteraan de dag kunnen plakken
+      const extra = hav(pts[pts.length - 1], s) * factor;
+      if (!best || extra < best.extra) best = { di, i: pts.length - 1, extra };
+    }
+  });
+  if (!best) return;
+  const day = plannedDays[best.di];
+  // dit voegt altijd toe op de goedkoopste plek, ongeacht het dagbudget — een dag
+  // kan zo (onopgemerkt) boven zijn Hours/day-instelling uitkomen. Dat is op zich
+  // geen probleem totdat je "Optimize order" gebruikt, want die herbouwt strikt
+  // bínnen dat budget en zou de overtollige stops dan laten vallen. Daarom hier
+  // al waarschuwen, met de keuze om toch door te zetten.
+  const extraMin = best.extra / speed * 60 + chargeMin;
+  if (day.min + extraMin > dayBudgetMin) {
+    const nodigUur = Math.ceil((day.min + extraMin) / 60 * 10) / 10;
+    const doorgaan = confirm(`Why: this stop needs ${(extraMin).toFixed(0)} min extra driving+charging, which would push Day ${plannedDays.indexOf(day) + 1} to ${((day.min + extraMin) / 60).toFixed(1)} h — over your Hours/day setting (${(dayBudgetMin / 60).toFixed(1)} h).\n\nFix: set Hours/day to at least ${nodigUur} h before adding, so this stop stays included later if you use "Optimize order" (it rebuilds strictly within budget and would otherwise drop whatever doesn't fit).\n\nAdd it now anyway (over budget)?`);
+    if (!doorgaan) return;
+  }
+  day.stops.splice(best.i, 0, s);
+  recomputeDay(day);
+  relinkDayStarts();
+  drawRoute();
+  renderDays();
+}
+
+// korte, niet-blokkerende melding onderin beeld — voor "dit is aangepast, geen
+// actie nodig" in plaats van een klikvereisende alert()/confirm()
+function showToast(msg, ms = 6000) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, ms);
+}
+
+// de huidige route opnieuw optimaal plannen — zelfde stops, niets erbij, niets
+// eraf; volgorde én dagindeling worden volledig opnieuw bepaald. "+ Add to day
+// plan" checkt het dagbudget niet bij het toevoegen, dus een dag kan al over
+// zijn Hours/day-limiet zitten vóórdat je optimaliseert — planRoute() herbouwt
+// dan strikt bínnen dat budget. In plaats van die stops te laten vallen wordt
+// het budget (Hours/day, of Days als dat niet meer volstaat) automatisch net
+// genoeg opgehoogd om alles te laten passen, en pas daarna gemeld wat er is
+// bijgesteld — nooit stilzwijgend bestemmingen kwijtraken die je zelf koos.
+function optimizeCurrentRoute() {
+  const pool = plannedDays.flatMap(d => d.stops);
+  if (!pool.length) return;
+  snapshotRoute();
+  const startDays = +document.getElementById('p-days').value;
+  const startHours = +document.getElementById('p-hours').value;
+  const HOURS_MAX = 16;   // zelfde bovengrens als het Hours/day-invoerveld
+  let guard = 0;
+  while (guard++ < 6) {
+    planRoute(true, pool);
+    const afterIds = new Set(plannedDays.flatMap(d => d.stops).map(s => s.id));
+    const dropped = pool.filter(s => !afterIds.has(s.id));
+    if (!dropped.length) break;
+    // grove schatting van de benodigde extra tijd: gemiddelde tijd per stop in
+    // de wél geplande route toepassen op het aantal laten-vallen stops — geen
+    // exacte herberekening, maar genoeg om het budget stapsgewijs bij te stellen
+    // (bij een te lage schatting loopt de while-lus gewoon nog een ronde extra)
+    const totMin = plannedDays.reduce((a, d) => a + d.min, 0);
+    const totStops = plannedDays.reduce((a, d) => a + d.stops.length, 0);
+    const avgMinPerStop = totStops ? totMin / totStops : 30;
+    const extraMin = dropped.length * avgMinPerStop;
+    const days = +document.getElementById('p-days').value;
+    const hoursNow = +document.getElementById('p-hours').value;
+    const extraHoursPerDay = Math.ceil(extraMin / days / 6) / 10;
+    if (hoursNow + extraHoursPerDay <= HOURS_MAX) {
+      document.getElementById('p-hours').value = (hoursNow + extraHoursPerDay).toFixed(1);
+    } else {
+      const extraDays = Math.max(1, Math.ceil(extraMin / (hoursNow * 60)));
+      document.getElementById('p-days').value = days + extraDays;
+    }
+  }
+  const finalDays = +document.getElementById('p-days').value;
+  const finalHours = +document.getElementById('p-hours').value;
+  if (finalDays !== startDays || finalHours !== startHours) {
+    const bits = [];
+    if (finalHours !== startHours) bits.push(`Hours/day ${startHours} → ${finalHours}`);
+    if (finalDays !== startDays) bits.push(`Days ${startDays} → ${finalDays}`);
+    showToast(`Route optimized — ${bits.join(', ')} so all your chosen stops still fit.`);
+  }
+}
+
+// Na een trip: al bezochte stops uit de route halen en de vrijgekomen tijd vullen
+// met nieuwe locaties lángs dezelfde route. Bewust géén herplanning vanaf nul —
+// de dagindeling, het startpunt en je eigen overnachtingen blijven staan, alleen
+// de inhoud van de dagen wordt bijgewerkt.
+const CORRIDOR_KM = 60;   // hoe ver van de bestaande route een nieuwe stop mag liggen
+function refreshRoute() {
+  if (!plannedDays.length) return;
+  snapshotRoute();
+  const chargeMin = +document.getElementById('p-charge').value;
+  const speed = +document.getElementById('p-speed').value;
+  const factor = +document.getElementById('p-factor').value;
+  const maxDetourKm = +document.getElementById('p-maxdetour').value || 0;
+  const dayBudgetMin = +document.getElementById('p-hours').value * 60;
+
+  // 1. bezochte stops eruit
+  let verwijderd = 0;
+  for (const day of plannedDays) {
+    const voor = day.stops.length;
+    day.stops = day.stops.filter(s => !isVisited(s));
+    verwijderd += voor - day.stops.length;
+    recomputeDay(day);
+  }
+  plannedDays = plannedDays.filter(d => d.stops.length || d.endPoint);
+  if (!plannedDays.length) { drawRoute(); renderDays(); return; }
+
+  // 2. kandidaten: onbezocht, niet uitgesloten, nog niet in deze route, en binnen de
+  //    corridor van de bestaande route — anders trekt een dag met veel vrije tijd
+  //    zomaar een locatie van honderden kilometers verderop naar binnen
+  const inRoute = new Set(plannedDays.flatMap(d => d.stops).map(s => s.id));
+  const ankers = plannedDays.flatMap(d => [d.start, ...d.stops, ...(d.endPoint ? [d.endPoint] : [])]);
+  const gereserveerd = document.getElementById('p-noroutes').checked ? sitesInOtherSavedRoutes() : new Set();
+  const pool = SITES.filter(s =>
+    !isVisited(s) && !excluded.has(s.id) && !inRoute.has(s.id) && !gereserveerd.has(s.id) &&
+    ankers.some(a => hav(a, s) <= CORRIDOR_KM));
+
+  // 3. goedkoopste invoeging binnen het dagbudget (zelfde aanpak als de opraapronde)
+  let toegevoegd = 0;
+  for (const day of plannedDays) {
+    let changed = true;
+    while (changed && pool.length) {
+      changed = false;
+      const pts = day.endPoint ? [day.start, ...day.stops, day.endPoint] : [day.start, ...day.stops];
+      let best = null;
+      for (let p = 0; p < pool.length; p++) {
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const extra = (hav(pts[i], pool[p]) + hav(pool[p], pts[i+1]) - hav(pts[i], pts[i+1])) * factor;
+          if (!best || extra < best.extra) best = { p, i, extra };
+        }
+        if (!day.endPoint) {   // ook achteraan de dag kunnen plakken
+          const extra = hav(pts[pts.length-1], pool[p]) * factor;
+          if (!best || extra < best.extra) best = { p, i: pts.length - 1, extra };
+        }
+      }
+      if (best && (!maxDetourKm || best.extra <= maxDetourKm)) {
+        const extraMin = best.extra / speed * 60 + chargeMin;
+        if (day.min + extraMin <= dayBudgetMin) {
+          day.stops.splice(best.i, 0, pool[best.p]);
+          day.km += best.extra;
+          day.min += extraMin;
+          pool.splice(best.p, 1);
+          toegevoegd++;
+          changed = true;
+        }
+      }
+    }
+  }
+  relinkDayStarts();   // dagen weer op elkaar aansluiten na alle wijzigingen
+  drawRoute();
+  renderDays();
+  showToast(`Route refreshed — ${verwijderd} visited stop${verwijderd === 1 ? '' : 's'} removed, ${toegevoegd} new one${toegevoegd === 1 ? '' : 's'} added along the same route.`, 8000);
+}
+
+// Exact dezelfde route, andersom gereden. Handig bij werkzaamheden/file die maar
+// in één rijrichting zitten.
+//
+// Let op: per dag de stops omdraaien is NIET genoeg — dan blijft de dagvolgorde
+// staan en ontstaan er sprongen tussen de dagen die in het origineel niet bestaan
+// (dag 1 eindigde bij zijn eerste stop, dag 2 begon bij zijn laatste, enz.).
+// Daarom draaien we de héle stopvolgorde over alle dagen heen om en spiegelen we
+// daarna de dagindeling, zodat de rijbelasting per dag vergelijkbaar blijft.
+// Zelfde volgorde, alleen de dagovergangen verschuiven zodat de dagen even lang
+// worden. Anders dan "Optimize order", die de hele route opnieuw berekent en je
+// zorgvuldig gekozen volgorde dus omgooit — dit raakt de volgorde niet aan.
+// Gebruikt lineaire partitie (DP) om de langste dag zo kort mogelijk te maken.
+function balanceDays() {
+  if (plannedDays.length < 2) return;
+  if (plannedDays.slice(0, -1).some(d => d.endPoint) &&
+      !confirm('This route has custom overnight stops. Balancing moves the day boundaries, so those overnight points are dropped (the route itself stays identical). Continue?')) return;
+  snapshotRoute();
+
+  const speed = +document.getElementById('p-speed').value;
+  const factor = +document.getElementById('p-factor').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  const stops = plannedDays.flatMap(d => d.stops);
+  const dagen = plannedDays.length;
+  const n = stops.length;
+  if (n < dagen) return;
+  const wasLus = !!plannedDays[dagen - 1].back;
+  const home = { lat: startPoint.lat, lng: startPoint.lng, name: startPoint.label || 'starting point' };
+
+  // legKm[i]: afstand naar stops[i] vanaf het vorige punt (startpunt voor i=0).
+  // Daardoor is de afstand van een dag a..b gewoon prefix[b+1] - prefix[a].
+  const prefix = [0];
+  stops.forEach((s, i) => prefix.push(prefix[i] + hav(i === 0 ? startPoint : stops[i - 1], s) * factor));
+  const thuisKm = wasLus ? hav(stops[n - 1], home) * factor : 0;
+  const dagTijd = (a, b) => {
+    const km = prefix[b + 1] - prefix[a] + (b === n - 1 ? thuisKm : 0);
+    return km / speed * 60 + (b - a + 1) * chargeMin;
+  };
+
+  // DP: minimaliseer de duur van de langste dag
+  const best = Array.from({ length: dagen + 1 }, () => new Array(n + 1).fill(Infinity));
+  const keuze = Array.from({ length: dagen + 1 }, () => new Array(n + 1).fill(-1));
+  best[0][0] = 0;
+  for (let k = 1; k <= dagen; k++)
+    for (let i = k; i <= n; i++)
+      for (let j = k - 1; j < i; j++) {
+        if (best[k - 1][j] === Infinity) continue;
+        const kost = Math.max(best[k - 1][j], dagTijd(j, i - 1));
+        if (kost < best[k][i]) { best[k][i] = kost; keuze[k][i] = j; }
+      }
+
+  const grenzen = [];
+  for (let k = dagen, i = n; k >= 1; k--) { const j = keuze[k][i]; grenzen.unshift([j, i - 1]); i = j; }
+
+  const oudeSpreiding = plannedDays.map(d => d.min / 60);
+  plannedDays = grenzen.map(([a, b], idx) => ({
+    stops: stops.slice(a, b + 1), km: 0, min: 0, start: null,
+    endPoint: idx === grenzen.length - 1 && wasLus ? home : null,
+    back: idx === grenzen.length - 1 && wasLus,
+  }));
+  plannedDays[0].start = startPoint;
+  relinkDayStarts();
+  drawRoute();
+  renderDays();
+  const nu = plannedDays.map(d => d.min / 60);
+  showToast(`Days balanced: ${Math.min(...nu).toFixed(1)}–${Math.max(...nu).toFixed(1)} h per day ` +
+            `(was ${Math.min(...oudeSpreiding).toFixed(1)}–${Math.max(...oudeSpreiding).toFixed(1)} h). Visiting order unchanged.`, 9000);
+}
+
+function reverseRoute() {
+  if (!plannedDays.length) return;
+  snapshotRoute();
+
+  const wasLus = !!plannedDays[plannedDays.length - 1].back;
+  const alleStops = plannedDays.flatMap(d => d.stops).reverse();
+  const dagGroottes = plannedDays.map(d => d.stops.length).reverse();
+  // eigen overnachtingen ook spiegelen: dezelfde slaapplekken, in omgekeerde volgorde
+  const nachten = plannedDays.slice(0, -1).map(d => d.endPoint).reverse();
+
+  const nieuw = [];
+  let idx = 0;
+  for (let i = 0; i < dagGroottes.length; i++) {
+    const stops = alleStops.slice(idx, idx + dagGroottes[i]);
+    idx += dagGroottes[i];
+    if (!stops.length) continue;
+    const isLaatste = i === dagGroottes.length - 1;
+    const vorige = nieuw[nieuw.length - 1];
+    nieuw.push({
+      stops,
+      km: 0, min: 0,
+      // vertrek blijft het startpunt; daarna sluit elke dag aan op het einde van de vorige
+      start: vorige ? (vorige.endPoint || vorige.stops[vorige.stops.length - 1]) : startPoint,
+      endPoint: isLaatste
+        ? (wasLus ? { lat: startPoint.lat, lng: startPoint.lng, name: startPoint.label || 'starting point' } : null)
+        : (nachten[i] || null),
+      back: isLaatste && wasLus,
+    });
+  }
+  plannedDays = nieuw;
+  plannedDays.forEach(recomputeDay);
+  drawRoute();
+  renderDays();
+}
+
+// stop handmatig eerder/later in de route zetten; over een dagrens heen
+// verhuist hij naar het einde/begin van de aangrenzende dag
+function moveStopInRoute(id, dir) {
+  for (let d = 0; d < plannedDays.length; d++) {
+    const day = plannedDays[d];
+    const i = day.stops.findIndex(s => s.id === id);
+    if (i < 0) continue;
+    const j = i + dir;
+    if (j >= 0 && j < day.stops.length) {
+      [day.stops[i], day.stops[j]] = [day.stops[j], day.stops[i]];
+      recomputeDay(day);
+    } else {
+      const buurDag = plannedDays[d + dir];
+      if (!buurDag) return;   // begin van dag 1 of einde van de laatste dag
+      const [stop] = day.stops.splice(i, 1);
+      if (dir < 0) buurDag.stops.push(stop); else buurDag.stops.unshift(stop);
+      recomputeDay(day);
+      recomputeDay(buurDag);
+      plannedDays = plannedDays.filter(x => x.stops.length);
+    }
+    relinkDayStarts();
+    drawRoute();
+    renderDays();
+    return;
+  }
+}
+
+// popup-knop: losse bestemming toevoegen aan / verwijderen uit de dagplanning
+window.routePlanToggle = function(id) {
+  const inRoute = plannedDays.some(d => d.stops.some(x => x.id === id));
+  if (inRoute) removeStopFromRoute(id); else addStopToRoute(id);
+  markers.get(id).setPopupContent(popupHtml(SITES[id]));
+  map.closePopup();
+};
+
+document.getElementById('p-plan').onclick = () => { loadedRouteName = null; snapshotRoute(); planRoute(false); };
+document.getElementById('p-clear').onclick = () => { loadedRouteName = null; plannedDays = []; routeLayers.forEach(l => map.removeLayer(l)); routeLayers = []; renderDays(); renderManual(); };
+
+// ---------- opgeslagen routes ----------
+// Bewust wél permanent opgeslagen (net als bezocht-status): een bewaarde route
+// is een bewuste keuze en moet een paginaverversing overleven.
+const LS_ROUTES = 'sc_saved_routes_v1';
+let savedRoutes = [];
+try { savedRoutes = JSON.parse(localStorage.getItem(LS_ROUTES)) || []; } catch (e) {}
+const saveRoutesStore = () => localStorage.setItem(LS_ROUTES, JSON.stringify(savedRoutes));
+
+// "tombstones": namen van bewust verwijderde routes, met tijdstip. Zonder dit
+// weet syncRoutes() niet het verschil tussen "nog nooit opgehaald" en "bewust
+// verwijderd" — een cloud-rij die nog bestaat (bijv. omdat deleteRouteCloud()
+// niet op tijd klaar was vóór een paginaverversing) werd zo bij elke sync
+// stilzwijgend teruggehaald, ook al had je 'm net verwijderd.
+const LS_DELETED_ROUTES = 'sc_deleted_routes_v1';
+let deletedRoutes = {};   // naam -> ISO-tijdstip van verwijderen
+try { deletedRoutes = JSON.parse(localStorage.getItem(LS_DELETED_ROUTES)) || {}; } catch (e) {}
+const saveDeletedRoutes = () => localStorage.setItem(LS_DELETED_ROUTES, JSON.stringify(deletedRoutes));
+
+// prullenbak: verwijderen mag nooit onherstelbaar zijn. Een misklik onderweg op de
+// telefoon kostte anders een complete route — de grafsteen overschreef de stops en
+// plantte zich via de sync ook nog eens voort naar de andere apparaten. De inhoud
+// blijft nu bewaard, zowel hier als in de grafsteen-rij zelf (data.backup).
+const LS_TRASH = 'sc_route_trash_v1';
+let routeTrash = [];   // [{ name, deletedAt, route }], nieuwste eerst
+try { routeTrash = JSON.parse(localStorage.getItem(LS_TRASH)) || []; } catch (e) {}
+const saveTrash = () => localStorage.setItem(LS_TRASH, JSON.stringify(routeTrash.slice(0, 20)));
+function toTrash(route, when) {
+  if (!route || !route.days) return;
+  routeTrash = routeTrash.filter(t => t.name !== route.name);
+  routeTrash.unshift({ name: route.name, deletedAt: when, route });
+  saveTrash();
+}
+
+// routes meesyncen naar de cloud (tabel "routes"); ontbreekt die, dan blijft alles gewoon lokaal werken
+async function pushRouteCloud(r) {
+  if (!supa) return;
+  try {
+    const { error } = await supa.from('routes').upsert({ name: r.name, data: r, updated_at: new Date().toISOString() });
+    const note = document.getElementById('routesyncnote');
+    if (error && note) note.textContent = 'Route saved locally only — log in to sync.';
+  } catch (e) {}
+}
+// verwijderen = een "grafsteen"-rij in de cloud zetten ({__deleted:true}) i.p.v.
+// hard wissen. Een hard-delete verdwijnt namelijk zonder spoor, waardoor een
+// ánder apparaat dat de route nog lokaal heeft 'm bij de eerstvolgende sync weer
+// omhoog duwt ("staat niet in de cloud → dus pushen"). Een grafsteen-rij blijft
+// staan en zegt tegen élk apparaat: deze route is bewust weg.
+// De grafsteen draagt de route-inhoud mee (data.backup), zodat terugzetten ook kan
+// vanaf een ánder apparaat dan waar je hem weggooide.
+async function deleteRouteCloud(name, when, backup) {
+  if (!supa) return;
+  const tomb = { __deleted: true };
+  if (backup && backup.days) tomb.backup = backup;
+  try { await supa.from('routes').upsert({ name, data: tomb, updated_at: when || new Date().toISOString() }); } catch (e) {}
+}
+const routeSavedAt = r => (r && r.savedAt) || '1970-01-01T00:00:00Z';   // legacy routes zonder tijd = heel oud
+async function syncRoutes() {
+  if (!supa) return;
+  // zonder sessie helemaal geen routes ophalen: dan komt er ook niets in de
+  // localStorage van een bezoeker terecht
+  const { data: s } = await supa.auth.getSession();
+  if (!s || !s.session) return;
+  try {
+    const { data, error } = await supa.from('routes').select('name, data, updated_at');
+    if (error) throw error;
+    const rows = data || [];
+    // cloud opsplitsen in echte routes en grafstenen (bewust verwijderd)
+    const cloudLive = [], cloudTomb = new Map();   // grafsteen: naam -> tijdstip
+    const cloudBackup = new Map();                 // grafsteen mét bewaarde inhoud: naam -> route
+    for (const row of rows) {
+      if (row.data && row.data.__deleted) {
+        cloudTomb.set(row.name, row.updated_at || '');
+        if (row.data.backup && row.data.backup.days) cloudBackup.set(row.name, row.data.backup);
+      }
+      else cloudLive.push(row);
+    }
+    // cloud-grafstenen samenvoegen met de lokale lijst (nieuwste tijd wint), zodat
+    // een verwijdering elders ook op dit apparaat blijft gelden
+    let tombChanged = false;
+    for (const [name, t] of cloudTomb) {
+      if (!deletedRoutes[name] || deletedRoutes[name] < t) { deletedRoutes[name] = t; tombChanged = true; }
+    }
+    if (tombChanged) saveDeletedRoutes();
+
+    // elders weggegooide routes waarvan de inhoud bewaard is, in de lokale prullenbak
+    // zetten — zo kun je een misklik op de telefoon ook thuis nog terugdraaien
+    let trashChanged = false;
+    for (const [name, route] of cloudBackup) {
+      if (!routeTrash.some(t => t.name === name)) {
+        routeTrash.unshift({ name, deletedAt: cloudTomb.get(name) || '', route });
+        trashChanged = true;
+      }
+    }
+    if (trashChanged) { routeTrash.sort((a, b) => a.deletedAt < b.deletedAt ? 1 : -1); saveTrash(); }
+
+    // lokale route weggooien als er een (cloud- of lokale) grafsteen is die
+    // nieuwer is dan het moment waarop die route lokaal is opgeslagen
+    savedRoutes = savedRoutes.filter(r => {
+      const t = deletedRoutes[r.name];
+      return !t || routeSavedAt(r) > t;
+    });
+
+    const cloudByName = new Map(cloudLive.map(r => [r.name, r]));
+    // lokale routes omhoog die de cloud nog niet (levend) heeft en niet verwijderd zijn
+    for (const r of savedRoutes) {
+      const t = deletedRoutes[r.name];
+      if (t && routeSavedAt(r) <= t) continue;            // bewust verwijderd
+      if (!cloudByName.has(r.name)) await pushRouteCloud(r);
+    }
+    // een grafsteen die nieuwer is dan zijn eigen (nog levende) cloud-rij mag die rij
+    // opruimen — bijv. als een oud apparaat 'm net vóór onze grafsteen terugduwde
+    for (const row of cloudLive) {
+      const t = deletedRoutes[row.name];
+      if (t && t >= (row.updated_at || '')) deleteRouteCloud(row.name, t, row.data);
+    }
+
+    // samengevoegde lijst: cloud-routes die niet (nieuwer) verwijderd zijn + lokale extra's
+    const merged = [];
+    for (const row of cloudLive) {
+      const t = deletedRoutes[row.name];
+      if (t && t >= (row.updated_at || '')) continue;
+      merged.push(row.data);
+    }
+    for (const r of savedRoutes) if (!merged.some(m => m.name === r.name)) merged.push(r);
+    savedRoutes = merged;
+    saveRoutesStore();
+    renderSavedRoutes();
+    const note = document.getElementById('routesyncnote');
+    if (note) note.textContent = 'Routes synced across your devices.';
+  } catch (e) {
+    const note = document.getElementById('routesyncnote');
+    if (note) note.textContent = 'Routes are stored locally only (cloud table not set up yet).';
+  }
+}
+
+// compacte representatie: alleen coördinaten; bij laden worden de locaties
+// teruggezocht in de actuele lijst (robuust tegen ververste data.js)
+function routeToData(name) {
+  return {
+    name,
+    created: new Date().toISOString().slice(0, 10),
+    savedAt: new Date().toISOString(),   // vol tijdstip: bepaalt of een re-save nieuwer is dan een grafsteen
+    days: plannedDays.map(d => ({
+      start: { lat: +(+d.start.lat).toFixed(5), lng: +(+d.start.lng).toFixed(5), name: d.start.name || d.start.label || 'start' },
+      stops: d.stops.map(s => [+s.lat.toFixed(5), +s.lng.toFixed(5)]),
+      end: d.endPoint ? { lat: +(+d.endPoint.lat).toFixed(5), lng: +(+d.endPoint.lng).toFixed(5), name: d.endPoint.name || 'punt' } : null,
+      back: !!d.back,
+    })),
+  };
+}
+// site-id's die al in een ANDERE opgeslagen route zitten dan de nu geladen route
+// (voorkomt dat de planner een stop voorstelt die je al ergens anders had gepland)
+function sitesInOtherSavedRoutes() {
+  const ids = new Set();
+  for (const r of savedRoutes) {
+    if (r.name === loadedRouteName) continue;
+    for (const d of r.days) for (const pt of d.stops) { const s = resolveSite(pt); if (s) ids.add(s.id); }
+  }
+  return ids;
+}
+function resolveSite(pt) {
+  let best = null, bd = Infinity;
+  for (const s of SITES) { const dd = hav({ lat: pt[0], lng: pt[1] }, s); if (dd < bd) { bd = dd; best = s; } }
+  return bd < 1 ? best : null;   // binnen 1 km
+}
+let loadedRouteName = null;   // welke opgeslagen route nu geladen is, voor de "sluit andere routes uit"-filter
+function loadRoute(r) {
+  loadedRouteName = r.name;
+  const speed = +document.getElementById('p-speed').value;
+  const factor = +document.getElementById('p-factor').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  plannedDays = r.days.map(d => {
+    const stops = d.stops.map(resolveSite).filter(Boolean);
+    if (!stops.length) return null;
+    let km = 0, prev = d.start;
+    for (const s of stops) { km += hav(prev, s) * factor; prev = s; }
+    if (d.end) km += hav(prev, d.end) * factor;
+    return { stops, km, min: km / speed * 60 + stops.length * chargeMin, start: d.start, endPoint: d.end, back: !!d.back };
+  }).filter(Boolean);
+  drawRoute();
+  renderDays(chargeMin, speed);
+}
+function routeLink(r) {
+  const json = JSON.stringify(r);
+  const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return location.origin + location.pathname + '#r=' + b64;
+}
+function renderSavedRoutes() {
+  const el = document.getElementById('savedlist');
+  el.innerHTML = '';
+  // Kijken mag, maar routes zijn privé. De database-regel op tabel "routes" is wat
+  // dat afdwingt; dit zorgt dat het scherm hetzelfde zegt, óók als die regel er nog
+  // niet is of als er nog iets in localStorage van een eerdere sessie staat.
+  if (!document.body.classList.contains('ingelogd')) {
+    el.innerHTML = '<span class="muted">Your saved routes are private. Log in above to see them.</span>';
+    return;
+  }
+  // ook zónder actieve routes de prullenbak tonen — juist dán heb je hem nodig
+  if (!savedRoutes.length) {
+    el.innerHTML = '<span class="muted">No routes saved yet. Plan a route and click “Save current route”. Use the link button to send it to your phone.</span>';
+    renderTrash(el);
+    return;
+  }
+  savedRoutes.forEach((r, i) => {
+    const stops = r.days.reduce((a, d) => a + d.stops.length, 0);
+    const row = document.createElement('div');
+    row.className = 'nrow';
+    row.innerHTML = `
+      <div class="info"><b>${r.name}</b><span>${r.days.length} days · ${stops} stops · ${r.created}</span></div>
+      <button class="small" data-a="load" title="Load route" aria-label="Load route">${ic('play')}</button>
+      <button class="small" data-a="link" title="Copy shareable link" aria-label="Copy shareable link">${ic('link')}</button>
+      <button class="small" data-a="del" title="Remove">✕</button>`;
+    row.querySelector('[data-a=load]').onclick = () => loadRoute(r);
+    row.querySelector('[data-a=link]').onclick = () => {
+      const url = routeLink(r);
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => alert('Link copied! Send it to your phone (WhatsApp/AirDrop/mail) and open it there.'));
+      else prompt('Copy this link:', url);
+    };
+    row.querySelector('[data-a=del]').onclick = () => {
+      // naam intypen i.p.v. één keer OK: een misklik onderweg kan zo geen route kosten.
+      // Een wachtwoord zou hier niets toevoegen — deze pagina is publiek, dus het zou
+      // gewoon in de broncode staan.
+      const typed = prompt(`Delete route "${r.name}"?\n\nThis cannot happen by accident: type the route name exactly to confirm.\nYou can still restore it afterwards from Recently deleted.`);
+      if (typed === null) return;
+      if (typed.trim() !== r.name) { alert('Name did not match — route kept.'); return; }
+      const when = new Date().toISOString();
+      toTrash(r, when);                 // inhoud bewaren vóór we hem uit de lijst halen
+      savedRoutes.splice(i, 1);
+      saveRoutesStore();
+      deletedRoutes[r.name] = when;
+      saveDeletedRoutes();
+      deleteRouteCloud(r.name, when, r);   // zelfde tijdstip lokaal én in de cloud-grafsteen
+      renderSavedRoutes();
+      showToast(`"${r.name}" deleted — restore it under Recently deleted.`, 8000);
+    };
+    el.appendChild(row);
+  });
+  renderTrash(el);
+}
+
+// Prullenbak onder de routelijst: alles wat verwijderd is en waarvan we de inhoud
+// nog hebben, met één knop terug te zetten.
+function renderTrash(el) {
+  if (!routeTrash.length) return;
+  const kop = document.createElement('div');
+  kop.className = 'muted';
+  kop.style.cssText = 'margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em';
+  kop.textContent = `Recently deleted (${routeTrash.length})`;
+  el.appendChild(kop);
+  routeTrash.forEach((t, i) => {
+    const stops = t.route.days.reduce((a, d) => a + d.stops.length, 0);
+    const row = document.createElement('div');
+    row.className = 'nrow';
+    row.style.opacity = '.7';
+    row.innerHTML = `
+      <div class="info"><b>${t.name}</b><span>${t.route.days.length} days · ${stops} stops · deleted ${String(t.deletedAt).slice(0, 10)}</span></div>
+      <button class="small" data-a="restore" title="Restore this route" aria-label="Restore this route">${ic('undo')}</button>`;
+    row.querySelector('[data-a=restore]').onclick = () => {
+      // opnieuw opslaan mét nieuw tijdstip: dat is nieuwer dan de grafsteen, dus de
+      // sync ziet hem als bewust teruggezet en gooit hem niet meteen weer weg
+      const hersteld = { ...t.route, savedAt: new Date().toISOString() };
+      savedRoutes = savedRoutes.filter(x => x.name !== hersteld.name);
+      savedRoutes.push(hersteld);
+      saveRoutesStore();
+      delete deletedRoutes[hersteld.name];
+      saveDeletedRoutes();
+      routeTrash.splice(i, 1);
+      saveTrash();
+      pushRouteCloud(hersteld);
+      renderSavedRoutes();
+      showToast(`"${hersteld.name}" restored.`, 6000);
+    };
+    el.appendChild(row);
+  });
+}
+document.getElementById('saveroute').onclick = () => {
+  if (!plannedDays.length) { alert('Plan or load a route first.'); return; }
+  const name = prompt('Name for this route:', 'Trip ' + new Date().toISOString().slice(0, 10));
+  if (!name) return;
+  const r = routeToData(name);
+  savedRoutes = savedRoutes.filter(x => x.name !== name);   // zelfde naam = overschrijven
+  savedRoutes.push(r);
+  saveRoutesStore();
+  if (deletedRoutes[name]) { delete deletedRoutes[name]; saveDeletedRoutes(); }   // bewust opnieuw opgeslagen: geen tombstone meer nodig
+  pushRouteCloud(r);
+  renderSavedRoutes();
+};
+// gedeelde route via link openen: opslaan op dit apparaat en direct laden.
+// De sessie-markering zorgt dat dit maar één keer gebeurt: daarna geldt
+// ook met de link in de adresbalk gewoon "verversen = schone lei".
+if (location.hash.startsWith('#r=')) {
+  if (localStorage.getItem('sc_imported_route') !== location.hash) {
+    try {
+      const b64 = location.hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+      const r = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if (r && r.days) {
+        r.name = r.name || 'Shared route';
+        if (!savedRoutes.some(x => JSON.stringify(x.days) === JSON.stringify(r.days))) {
+          savedRoutes.push(r);
+          saveRoutesStore();
+          pushRouteCloud(r);
+        }
+        localStorage.setItem('sc_imported_route', location.hash);
+        setTimeout(() => loadRoute(r), 100);
+      }
+    } catch (e) { console.warn('Kon gedeelde route niet lezen', e); }
+  }
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+}
+
+// ---------- sync-link: bezochte locaties overzetten tussen apparaten ----------
+// Codeert de volledige bezocht-status als bitmasker in een link. Openen op het
+// andere apparaat neemt alle vinkjes over (samenvoegen: er verdwijnt nooit iets).
+document.getElementById('sync-link').onclick = () => {
+  const bits = new Uint8Array(Math.ceil(SITES.length / 8));
+  for (const s of SITES) if (isVisited(s)) bits[s.id >> 3] |= 1 << (s.id & 7);
+  const b64 = btoa(String.fromCharCode(...bits)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = location.origin + location.pathname + '#v=' + b64;
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => alert('Sync link copied! Open it on your other device to transfer all checkmarks.'));
+  else prompt('Copy this sync link:', url);
+};
+if (location.hash.startsWith('#v=')) {
+  if (localStorage.getItem('sc_imported_visited') !== location.hash) {
+    try {
+      const raw = atob(location.hash.slice(3).replace(/-/g, '+').replace(/_/g, '/'));
+      let nieuw = 0;
+      for (const s of SITES) {
+        const aan = (raw.charCodeAt(s.id >> 3) >> (s.id & 7)) & 1;
+        if (aan && !isVisited(s)) { overrides[siteKey(s)] = { v: true, t: new Date().toISOString() }; nieuw++; }
+      }
+      if (nieuw) saveOverrides();
+      localStorage.setItem('sc_imported_visited', location.hash);
+      setTimeout(() => alert(nieuw ? nieuw + ' visited location(s) transferred from your other device. New total: ' + SITES.filter(isVisited).length : 'Everything was already in sync — no new checkmarks.'), 400);
+    } catch (e) { console.warn('Kon sync-link niet lezen', e); }
+  }
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+}
+
+// als een sync- of routelink binnenkomt terwijl de app al open staat,
+// herlaad dan zodat de importlogica hierboven hem verwerkt
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#v=') || location.hash.startsWith('#r=')) location.reload();
+});
+
+// ---------- cloud-sync (Supabase): live tussen laptop en telefoon ----------
+const SUPA_URL = 'https://kgnfkuqzmdfstbdryfcy.supabase.co';
+const SUPA_KEY = 'sb_publishable_eDeD-C79QQHT_EhLaNuIug_MV2uQ3_v';
+let supa = null;
+
+function setSyncStatus(txt) {
+  const el = document.getElementById('syncstatus');
+  if (el) el.textContent = txt;
+}
+
+// cloud-rijen toepassen op de lokale status — nieuwste wijziging wint:
+// een cloud-rij wordt genegeerd als de lokale wijziging recenter is
+// Een cloud-rij kan nog op een oude naam staan nadat de bron een locatie hernoemd
+// heeft. keyToSite kent die naam niet meer, waardoor de rij stilzwijgend werd
+// overgeslagen en het bezoek uit de telling viel — precies wat er met de twee
+// Lübeck-palen gebeurde. Vertaal daarom eerst via SLEUTEL_ALIAS.
+function siteVoorSleutel(k) {
+  return keyToSite.get(k) || (SLEUTEL_ALIAS[k] ? keyToSite.get(SLEUTEL_ALIAS[k]) : null) || null;
+}
+
+function applyCloud(rows) {
+  let changed = false;
+  for (const r of rows || []) {
+    const s = siteVoorSleutel(r.site_key);
+    if (!s) continue;
+    const lokaal = overrides[siteKey(s)];
+    if (lokaal && ovTime(lokaal) > (r.updated_at || '')) continue;   // lokaal is nieuwer
+    if (isVisited(s) !== r.visited) {
+      markers.get(s.id).setPopupContent(popupHtml(s));
+      changed = true;
+    }
+    overrides[siteKey(s)] = { v: r.visited, t: r.updated_at || new Date().toISOString() };
+  }
+  saveOverrides();
+  renderLastVisit();   // altijd herafleiden — ook een teruggedraaid bezoek moet het label kunnen wissen
+  if (changed) {
+    refreshMarkers();
+    buildCountryList();
+    if (plannedDays.length) renderDays();
+    if (lastPos) renderNearby();
+  }
+}
+
+// één vinkje direct naar de cloud (bij offline: localStorage bewaart het,
+// en de eerstvolgende keer dat de app laadt wordt het alsnog gepusht)
+async function pushVisit(s) {
+  if (!supa) return;
+  try {
+    const o = overrides[siteKey(s)];
+    const { error } = await supa.from('visits').upsert({ site_key: siteKey(s), visited: isVisited(s), updated_at: o ? ovTime(o) : new Date().toISOString() });
+    if (error) setSyncStatus('Not synced: log in to save changes to the cloud');
+  } catch (e) { setSyncStatus('Sync: offline (change queued locally)'); }
+}
+
+// login: kijken mag altijd, schrijven (afvinken/routes) alleen ingelogd
+// — afgedwongen door de database-regels, niet alleen door de pagina
+let kaartOpThuis = false;   // één keer naar het startpunt springen na inloggen
+function renderAuth() {
+  const el = document.getElementById('authbox');
+  if (!el || !supa) return;
+  supa.auth.getSession().then(({ data }) => {
+    const sessie = data.session;
+    document.body.classList.toggle('ingelogd', !!sessie);
+    renderLastVisit();     // tijdsnotitie tonen/verbergen o.b.v. login-status
+    renderSavedRoutes();   // routelijst pas tonen zodra de sessie bekend is
+    refreshMarkers();      // bezocht-kleuren verschijnen/verdwijnen met de sessie
+    toonStartMarker();     // startpunt (thuis) alleen voor de ingelogde gebruiker
+    if (sessie && !kaartOpThuis) { kaartOpThuis = true; map.setView([startPoint.lat, startPoint.lng], 6); }
+    if (sessie) {
+      el.innerHTML = `<div>Logged in as <b>${sessie.user.email}</b></div>
+        <button class="small" id="au-uit" style="margin-top:6px">Log out</button>`;
+      document.getElementById('au-uit').onclick = async () => {
+        await supa.auth.signOut();
+        location.reload();
+      };
+    } else {
+      el.innerHTML = `
+        <input type="email" id="au-mail" placeholder="Email" autocomplete="username">
+        <input type="password" id="au-pw" placeholder="Password" autocomplete="current-password" style="margin-top:6px">
+        <button class="primary" id="au-in" style="margin-top:8px">Log in</button>
+        <div class="muted" style="margin-top:6px">Viewing works without login. Checking off visits and saving routes to the cloud require a login (once per device).</div>`;
+      document.getElementById('au-in').onclick = async () => {
+        const { error } = await supa.auth.signInWithPassword({
+          email: document.getElementById('au-mail').value.trim(),
+          password: document.getElementById('au-pw').value,
+        });
+        if (error) alert('Login failed: ' + error.message);
+        else location.reload();   // schone start mét sessie
+      };
+    }
+  });
+}
+
+async function initSync() {
+  try {
+    supa = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+    renderAuth();
+    // Zonder sessie is er niets te synchroniseren: de RLS-policy op "visits" geeft een
+    // gast een lege lijst terug en weigert elke upsert, en het live-kanaal krijgt 401.
+    // Dus hier stoppen in plaats van vruchteloos verkeer maken en "Live sync active"
+    // beweren tegen iemand die niets synchroniseert.
+    const { data: sess } = await supa.auth.getSession();
+    if (!sess.session) { setSyncStatus('Log in to sync across devices'); return; }
+    // 1. eerst de cloud-status ophalen
+    const { data, error } = await supa.from('visits').select('site_key, visited, updated_at');
+    if (error) throw error;
+    // 2. alleen lokale wijzigingen pushen die NIEUWER zijn dan wat de cloud heeft
+    //    (voorkomt dat een oud apparaat verse correcties overschrijft)
+    const cloudByKey = new Map((data || []).map(r => [r.site_key, r]));
+    const toPush = [];
+    for (const [key, o] of Object.entries(overrides)) {
+      const s = siteVoorSleutel(key);
+      if (!s) continue;
+      // altijd onder de huidige naam wegschrijven, zodat oude sleutels vanzelf
+      // uitsterven in plaats van zich te blijven voortplanten
+      const nu = siteKey(s);
+      const rij = cloudByKey.get(nu) || cloudByKey.get(key);
+      if (!rij || ovTime(o) > (rij.updated_at || '')) {
+        toPush.push({ site_key: nu, visited: ovVal(o), updated_at: ovTime(o) > '1971' ? ovTime(o) : new Date().toISOString() });
+      }
+    }
+    if (toPush.length) await supa.from('visits').upsert(toPush);
+    // 3. cloud toepassen (nieuwste wijziging wint per locatie)
+    applyCloud(data);
+    setSyncStatus(`Sync active · ${(data || []).length} change(s) in the cloud`);
+    syncRoutes();
+    // 3. live meeluisteren: vinkje op het andere apparaat verschijnt hier direct
+    supa.channel('visits-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'visits' }, payload => {
+        if (payload.new) applyCloud([payload.new]);
+      })
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') setSyncStatus('Live sync active');
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setSyncStatus('Sync active (live connection recovering…)');
+      });
+    // vangnet: bij terugkeer naar de app (telefoon uit slaapstand) opnieuw ophalen
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && supa) {
+        const { data: d2 } = await supa.from('visits').select('site_key, visited, updated_at');
+        applyCloud(d2);
+      }
+    });
+  } catch (e) {
+    setSyncStatus('Sync unavailable; local saving still works');
+    console.warn('Sync-fout:', e);
+  }
+}
+
+// ---------- export / import ----------
+document.getElementById('exp-csv').onclick = () => {
+  const lines = ['Site Name;Country;GPS;Visited'];
+  for (const s of SITES) lines.push(`"${s.name}";${s.country};"${s.lat}, ${s.lng}";${isVisited(s) ? 'Yes' : 'No'}`);
+  download('supercharger-status.csv', lines.join('\n'));
+};
+document.getElementById('exp-json').onclick = () => {
+  download('supercharger-backup.json', JSON.stringify({ exported: new Date().toISOString(), overrides }));
+};
+document.getElementById('imp-json').onclick = () => document.getElementById('imp-file').click();
+document.getElementById('imp-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(t => {
+    try {
+      const data = JSON.parse(t);
+      overrides = data.overrides || {};
+      for (const id of Object.keys(overrides)) {
+        if (typeof overrides[id] !== 'object') overrides[id] = { v: overrides[id], t: '1970-01-01T00:00:00Z' };
+      }
+      saveOverrides();
+      buildCountryList(); refreshMarkers();
+      alert('Backup restored.');
+    } catch (err) { alert('Invalid backup file.'); }
+  });
+});
+function download(name, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+  a.download = name;
+  a.click();
+}
+
+// ---------- onderweg: dichtstbijzijnde onbezochte ----------
+let lastPos = null;
+document.getElementById('nearby-btn').onclick = () => {
+  const el = document.getElementById('nearbylist');
+  el.innerHTML = '<div class="muted" style="padding:6px 0">Getting GPS location…</div>';
+  if (!navigator.geolocation) { el.innerHTML = '<div class="muted">No GPS available in this browser.</div>'; return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    renderNearby();   // berekent de lijst en past de kaartweergave aan (zie hieronder)
+  }, err => {
+    el.innerHTML = `<div class="muted">GPS failed (${err.message}). Note: location only works via https or localhost.</div>`;
+  }, { enableHighAccuracy: true, timeout: 10000 });
+};
+let youAreHereMarker = null;
+function renderNearby() {
+  if (!lastPos) return;
+  const el = document.getElementById('nearbylist');
+  const nearest = SITES.filter(s => !isVisited(s))
+    .map(s => ({ s, d: hav(lastPos, s) }))
+    .sort((a, b) => a.d - b.d).slice(0, 12);
+  // kaart zo instellen dat jouw locatie én de dichtstbijzijnde onbezochte beide zichtbaar zijn
+  if (youAreHereMarker) map.removeLayer(youAreHereMarker);
+  youAreHereMarker = L.circleMarker([lastPos.lat, lastPos.lng], {
+    radius: 8, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1
+  }).bindTooltip('You are here').addTo(map);
+  if (nearest.length) {
+    map.fitBounds([[lastPos.lat, lastPos.lng], [nearest[0].s.lat, nearest[0].s.lng]], { padding: [50, 50], maxZoom: 13 });
+  } else {
+    map.setView([lastPos.lat, lastPos.lng], 12);
+  }
+  el.innerHTML = '';
+  for (const { s, d } of nearest) {
+    const row = document.createElement('div');
+    row.className = 'nrow';
+    row.innerHTML = `
+      <div class="info"><b>${s.name}</b><span>${d.toFixed(1)} km straight-line · ${s.stalls ?? '?'} stalls ${s.version || ''}</span></div>
+      <button class="small" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving')" title="Navigate" aria-label="Navigate">${ic('nav')}</button>
+      <button class="small" data-id="${s.id}" title="Mark as visited" aria-label="Mark as visited">${ic('check')}</button>`;
+    row.querySelector('[data-id]').onclick = () => { toggleVisited(s.id); renderNearby(); };
+    el.appendChild(row);
+  }
+}
+
+// ---------- eigen route (handmatige volgorde) ----------
+let manualRoute = [];   // site-ids in de door jou gekozen volgorde
+let manualLayers = [];
+window.routeAdd = function(id) {
+  const i = manualRoute.indexOf(id);
+  if (i >= 0) manualRoute.splice(i, 1); else manualRoute.push(id);
+  markers.get(id).setPopupContent(popupHtml(SITES[id]));
+  renderManual();
+};
+function renderManual() {
+  const el = document.getElementById('manuallist');
+  manualLayers.forEach(l => map.removeLayer(l)); manualLayers = [];
+  if (!manualRoute.length) {
+    el.innerHTML = '<span class="muted">Step 1: click markers and choose “Add to route” to add stops here. Step 2: once you\'re done, press “To day plan” below to turn them into an actual route.</span>';
+    return;
+  }
+  // Groene stippellijn + nummers zijn een VOORBEELDweergave van de selectie die je
+  // aan het samenstellen bent. Zodra er een dagplanning op de kaart ligt is díe de
+  // weergave die telt (eigen kleuren per dag) — de groene lijn zou er dan alleen
+  // maar dwars overheen liggen. De lijst hieronder blijft wel gewoon zichtbaar,
+  // zodat je de selectie kunt blijven aanpassen en opnieuw kunt omzetten.
+  if (!plannedDays.length) {
+    const pts = [[startPoint.lat, startPoint.lng], ...manualRoute.map(id => [SITES[id].lat, SITES[id].lng])];
+    manualLayers.push(L.polyline(pts, { color: '#2ecc71', weight: 3, opacity: 0.9, dashArray: '6 6' }).addTo(map));
+    manualRoute.forEach((id, j) => {
+      manualLayers.push(L.marker([SITES[id].lat, SITES[id].lng], {
+        icon: L.divIcon({ className: '', html: `<div style="background:var(--green);color:var(--on-badge);font-size:10px;font-weight:700;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center">${j+1}</div>`, iconSize: [18,18] })
+      }).bindPopup(() => popupHtml(SITES[id]), POPUP_OPTS).addTo(map));
+    });
+  }
+  // totalen op basis van de planner-instellingen
+  const factor = +document.getElementById('p-factor').value;
+  const speed = +document.getElementById('p-speed').value;
+  const chargeMin = +document.getElementById('p-charge').value;
+  let km = 0, prev = startPoint;
+  for (const id of manualRoute) { km += hav(prev, SITES[id]) * factor; prev = SITES[id]; }
+  const min = km / speed * 60 + manualRoute.length * chargeMin;
+  el.innerHTML = `<div class="muted" style="margin-bottom:4px"><b style="color:var(--text)">${manualRoute.length} stops · ${Math.round(km)} km · ${(min/60).toFixed(1)} h</b></div>`;
+  const planBtnTop = document.createElement('button');
+  planBtnTop.className = 'primary';
+  planBtnTop.style.marginTop = '0';
+  planBtnTop.style.marginBottom = '8px';
+  planBtnTop.textContent = 'To day plan: turn this into a route';
+  planBtnTop.title = 'Distributes exactly this selection over days according to the planner settings (days, hours, loop, overnight stops)';
+  el.appendChild(planBtnTop);
+  manualRoute.forEach((id, j) => {
+    const s = SITES[id];
+    const row = document.createElement('div');
+    row.className = 'nrow';
+    row.innerHTML = `<div class="info"><b>${j+1}. ${s.name}</b></div>
+      <button class="small" data-a="up" title="Move earlier in the route">↑</button>
+      <button class="small" data-a="down" title="Move later in the route">↓</button>
+      <button class="small" data-a="del" title="Remove">✕</button>`;
+    row.querySelector('[data-a=up]').onclick = () => { if (j > 0) { [manualRoute[j-1], manualRoute[j]] = [manualRoute[j], manualRoute[j-1]]; renderManual(); } };
+    row.querySelector('[data-a=down]').onclick = () => { if (j < manualRoute.length - 1) { [manualRoute[j+1], manualRoute[j]] = [manualRoute[j], manualRoute[j+1]]; renderManual(); } };
+    row.querySelector('[data-a=del]').onclick = () => { manualRoute.splice(j, 1); markers.get(id).setPopupContent(popupHtml(s)); renderManual(); };
+    el.appendChild(row);
+  });
+  const btns = document.createElement('div');
+  btns.className = 'row';
+  btns.style.marginTop = '6px';
+  btns.innerHTML = `<button class="small" id="mr-opt">Optimize</button><button class="small" id="mr-maps">Maps links</button><button class="small" id="mr-clear">Clear</button>`;
+  el.appendChild(btns);
+  const planBtn = document.createElement('button');
+  planBtn.className = 'primary';
+  planBtn.id = 'mr-plan';
+  planBtn.style.marginTop = '6px';
+  planBtn.textContent = 'To day plan';
+  planBtn.title = 'Distributes exactly this selection over days according to the planner settings (days, hours, loop, overnight stops)';
+  el.appendChild(planBtn);
+  const toDayPlan = () => {
+    snapshotRoute();
+    const n = manualRoute.length;
+    planRoute(true, manualRoute.map(id => SITES[id]));
+    // opnieuw tekenen: er ligt nu een dagplanning, dus renderManual() haalt de
+    // groene voorbeeldlijn weg (de dagkleuren zijn nu de weergave die telt). De
+    // selectie zelf blijft intact, zodat je na het ophogen van dagen/uren gewoon
+    // opnieuw op "To day plan" kunt klikken zonder alles opnieuw te kiezen.
+    renderManual();
+    const gepland = plannedDays.reduce((a, d) => a + d.stops.length, 0);
+    if (gepland < n) alert(`Note: ${n - gepland} of the ${n} stops don't fit within the time budget (days × hours/day). Increase the number of days or hours and click "To day plan" again.`);
+  };
+  planBtn.onclick = toDayPlan;
+  planBtnTop.onclick = toDayPlan;
+  document.getElementById('mr-opt').onclick = () => {
+    const stops = manualRoute.map(id => SITES[id]);
+    twoOpt(stops, startPoint, 1);
+    manualRoute = stops.map(s => s.id);
+    renderManual();
+  };
+  document.getElementById('mr-maps').onclick = () => {
+    gmapsLinks({ start: startPoint, stops: manualRoute.map(id => SITES[id]) }).forEach(u => window.open(u, '_blank'));
+  };
+  document.getElementById('mr-clear').onclick = () => {
+    const old = manualRoute.slice();
+    manualRoute = [];
+    old.forEach(id => markers.get(id).setPopupContent(popupHtml(SITES[id])));
+    renderManual();
+  };
+}
+
+// ---------- init ----------
+buildCountryList();
+refreshMarkers();
+renderManual();
+renderOvernights();
+renderSavedRoutes();
+renderLastVisit();
+initSync();
+</script>
+</body>
+</html>

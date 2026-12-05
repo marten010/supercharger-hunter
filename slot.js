@@ -14,20 +14,20 @@
 
   const scherm = document.createElement('div');
   scherm.id = 'slotscherm';
-  scherm.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#14171c;color:#e8eaed;' +
-    'font-family:"Segoe UI",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px';
+  scherm.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#14171c);color:var(--text,#e8eaed);' +
+    'font-family:var(--font,"Segoe UI",system-ui,sans-serif);display:flex;align-items:center;justify-content:center;padding:20px';
   scherm.innerHTML =
     '<div style="width:100%;max-width:340px">' +
-      '<div style="font-size:19px;font-weight:600;margin-bottom:6px">Supercharger Hunter</div>' +
-      '<div style="font-size:13px;color:#9aa3af;margin-bottom:16px">Deze pagina is privé. ' +
-        '<a href="index.html" style="color:#9aa3af">Terug naar de kaart</a>.</div>' +
+      '<div style="font-size:20px;font-weight:500;margin-bottom:6px">Supercharger Hunter</div>' +
+      '<div style="font-size:13px;color:var(--muted,#9aa3af);margin-bottom:16px">Deze pagina is privé. ' +
+        '<a href="index.html" style="color:var(--link,#9aa3af)">Terug naar de kaart</a>.</div>' +
       '<input id="slot-mail" type="email" placeholder="Email" autocomplete="username" ' +
-        'style="width:100%;background:#262c36;color:#e8eaed;border:1px solid #333a45;border-radius:6px;padding:11px;font-size:15px;margin-bottom:8px">' +
+        'style="width:100%;background:var(--panel,#262c36);color:var(--text,#e8eaed);border:1px solid var(--field-edge,#333a45);border-radius:4px;padding:11px;font-size:15px;margin-bottom:8px">' +
       '<input id="slot-pw" type="password" placeholder="Wachtwoord" autocomplete="current-password" ' +
-        'style="width:100%;background:#262c36;color:#e8eaed;border:1px solid #333a45;border-radius:6px;padding:11px;font-size:15px">' +
-      '<button id="slot-in" style="width:100%;background:#e82127;color:#fff;border:0;border-radius:6px;' +
-        'padding:12px;font-size:15px;font-weight:600;cursor:pointer;margin-top:12px">Inloggen</button>' +
-      '<div id="slot-fout" style="font-size:13px;color:#ff8080;margin-top:10px;min-height:18px"></div>' +
+        'style="width:100%;background:var(--panel,#262c36);color:var(--text,#e8eaed);border:1px solid var(--field-edge,#333a45);border-radius:4px;padding:11px;font-size:15px">' +
+      '<button id="slot-in" style="width:100%;background:var(--brand,#e82127);color:#fff;border:0;border-radius:4px;' +
+        'padding:12px;font-size:15px;font-weight:500;cursor:pointer;margin-top:12px">Inloggen</button>' +
+      '<div id="slot-fout" style="font-size:13px;color:var(--err-text,#ff8080);margin-top:10px;min-height:18px"></div>' +
     '</div>';
 
   // meteen dichttrekken, nog vóór de pagina zelf iets tekent
@@ -52,7 +52,7 @@
     for (const kind of [...document.body.children]) {
       if (kind.id !== 'slotscherm' && kind.tagName !== 'SCRIPT') kind.remove();
     }
-    document.body.style.background = '#14171c';
+    document.body.style.background = 'var(--bg, #14171c)';
   }
 
   let supa = null;

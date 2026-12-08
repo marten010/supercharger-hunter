@@ -74,7 +74,7 @@
   .leaflet-control-attribution { background: var(--attrib-bg) !important; color: var(--attrib-text); }
   .leaflet-control-attribution a { color: var(--attrib-link); }
   section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
-  .statgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stat { background: var(--panel2); border-radius: 4px; padding: 12px 8px; text-align: center; }
   .stat b { font-size: 22px; font-weight: 500; display: block; font-variant-numeric: tabular-nums; line-height: 1.2; letter-spacing: -0.01em; }
   .stat span { font-size: 12px; line-height: 1.3; color: var(--muted); display: block; margin-top: 2px; }
@@ -242,7 +242,6 @@
     <div class="statgrid">
       <div class="stat"><b id="st-visited">0</b><span>visited</span></div>
       <div class="stat"><b id="st-target">1000</b><span>goal</span></div>
-      <div class="stat"><b id="st-todo">0</b><span>not yet visited</span></div>
     </div>
     <div class="progressbar"><div id="st-bar" style="width:0%"></div></div>
     <div id="lastvisit" class="muted" style="margin-top:6px; font-size:11px;"></div>
@@ -755,7 +754,6 @@ function renderLastVisit() {
 function refreshStats() {
   const visited = SITES.filter(isVisited).length;
   document.getElementById('st-visited').textContent = visited;
-  document.getElementById('st-todo').textContent = SITES.length - visited;
   document.getElementById('st-bar').style.width = Math.min(100, visited / 1000 * 100) + '%';
 }
 function buildCountryList() {

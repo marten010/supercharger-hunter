@@ -1313,7 +1313,23 @@ function gmapsLinks(day) {
 // Landen met afstandsafhankelijke tol (péage/pedaggio) — daar loont het om per dag
 // af te wegen. Vignetlanden (AT/CH/SI/HU) betaal je één keer, dus daar valt niets
 // te kiezen; tolvrije landen (DE/NL/BE/DK/LU) al helemaal niet.
-const TOLLANDEN = new Set(['France','Italy','Spain','Portugal','Croatia','Greece','Turkey','Serbia']);
+const TOLLANDEN = new Set(['France','Italy','Portugal','Croatia','Greece','Turkey','Serbia']);
+
+// Spanje: sinds 2018-2021 zijn de meeste autopistas tolvrij geworden (AP-1 Burgos,
+// AP-2, AP-4 Sevilla-Cádiz, de hele AP-7 van La Jonquera tot Alicante). Tol is er
+// alleen nog in een paar gebieden: Baskenland/Navarra/AP-68, Galicië (AP-9/AP-53),
+// León-Asturias (AP-66/AP-71), AP-6 ten noorden van Madrid, de Costa del Sol
+// (AP-7 Málaga-Guadiaro) en AP-7 Cartagena-Vera. [latMin, latMax, lngMin, lngMax]
+const SPAANSE_TOLGEBIEDEN = [
+  [41.9, 43.5, -3.5, -1.0],    // Baskenland, Navarra, AP-68 richting Logroño
+  [41.9, 43.8, -9.3, -7.8],    // Galicië
+  [42.4, 43.4, -6.3, -5.5],    // León - Asturias
+  [40.5, 41.1, -4.8, -3.9],    // AP-6 / AP-51 / AP-61
+  [36.3, 36.75, -5.4, -4.6],   // Costa del Sol
+  [37.2, 37.65, -1.9, -0.9],   // Cartagena - Vera
+];
+const inTolgebied = s => TOLLANDEN.has(s.country) || (s.country === 'Spain' &&
+  SPAANSE_TOLGEBIEDEN.some(([a, b, c, d]) => s.lat >= a && s.lat <= b && s.lng >= c && s.lng <= d));
 
 // Stops die fysiek óp een tol-verzorgingsplaats liggen: die zijn onbereikbaar
 // als je de tolweg mijdt, dus in het tolvrije scenario vallen ze weg.
@@ -1326,7 +1342,7 @@ const opTolwegPlaats = s => /\baire\b|autogrill|area di servizio|\bservices\b/i.
 // laadtijd, wat het verschil deels (soms helemaal) compenseert.
 function tolAdvies(day) {
   const F_AUTO = 1.25, F_VRIJ = 1.35, V_AUTO = 118, V_VRIJ = 68, V_AFRIT = 50, AFRIT_KM = 4, POORT_MIN = 1.5;
-  const inTolland = day.stops.filter(s => TOLLANDEN.has(s.country)).length;
+  const inTolland = day.stops.filter(inTolgebied).length;
   if (!day.stops.length || inTolland / day.stops.length < 0.4) return null;   // niet relevant voor deze dag
   const chargeMin = +document.getElementById('p-charge').value || 8;
 

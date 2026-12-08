@@ -49,9 +49,14 @@ const hav = (a, b) => {
   // OPEN + EXPANDING (bestaande palen werken, er komen alleen bij) tellen als bruikbaar.
   // Een eerder bezochte locatie nooit laten verdwijnen door een statuswissel
   // (bijv. tijdelijk CLOSED_TEMP) — anders verliest die zijn vinkje stilzwijgend.
-  const open = all.filter(s => s.address.region === 'Europe' &&
+  // EMEA zoals Tesla het indeelt: supercharge.info zet het Midden-Oosten onder "Asia Pacific",
+  // dus die landen expliciet erbij (Afrika valt al onder "Europe", zoals Marokko).
+  const EMEA_EXTRA = new Set(['Israel', 'United Arab Emirates', 'Saudi Arabia', 'Jordan', 'Qatar',
+    'Bahrain', 'Kuwait', 'Oman', 'Lebanon', 'Egypt']);
+  const emea = s => s.address.region === 'Europe' || EMEA_EXTRA.has((s.address.country || '').trim());
+  const open = all.filter(s => emea(s) &&
     (s.status === 'OPEN' || s.status === 'EXPANDING' || visitedNames.has(norm(s.name))));
-  console.log(`Ontvangen: ${all.length} wereldwijd, ${open.length} bruikbaar/bezocht in Europa`);
+  console.log(`Ontvangen: ${all.length} wereldwijd, ${open.length} bruikbaar/bezocht in EMEA`);
 
   // 3. nieuwe lijst opbouwen met bezocht-status
   const sites = open.map((s, i) => ({

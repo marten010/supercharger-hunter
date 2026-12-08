@@ -92,6 +92,14 @@ const hav = (a, b) => {
 
   // 4. wegschrijven: data.js (openbaar bestand: bezocht-status er altijd uit)
   fs.writeFileSync(path.join(__dirname, 'data.js'), 'const SITES = ' + JSON.stringify(sites.map(s => ({ ...s, visited: false }))) + ';\n');
+  // versienummer achter data.js in de pagina's bijwerken, zodat browsers (en de iPad/telefoon) het
+  // nieuwe bestand meteen ophalen in plaats van een oude kopie uit hun geheugen te tonen
+  const versie = new Date().toISOString().replace(/\D/g, "").slice(0, 12);
+  for (const f of fs.readdirSync(__dirname).filter(f => f.endsWith(".html"))) {
+    const p = path.join(__dirname, f), h = fs.readFileSync(p, "utf8");
+    const n = h.replace(/<script src="data\.js(\?v=\d+)?"><\/script>/g, `<script src="data.js?v=${versie}"></script>`);
+    if (n !== h) fs.writeFileSync(p, n);
+  }
   console.log(`data.js geschreven: ${sites.length} locaties, zonder bezocht-status (${sites.filter(s => s.visited).length} bezocht, alleen privé bekend)`);
 
   // 5. wegschrijven: nieuwe Excel-masterlijst (optioneel — app draait op data.js)

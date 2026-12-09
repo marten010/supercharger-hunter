@@ -1445,6 +1445,7 @@ function renderDays(chargeMin, speed) {
       <div class="meta">${Math.round(day.km)} km · ${(day.min/60).toFixed(1)} h (driving + charging)${day.road ? (day.roadDeels ? ' · real roads (part straight-line)' : ' · real roads') : ' · straight-line'}<br>
         Start: ${day.start.name || day.start.label || 'starting point'} · ${day.back ? 'ends back at starting point' : (day.endPoint ? 'overnight: ' + (day.endPoint.name || 'custom point') + ' (custom choice)' : 'overnight: ' + day.stops[day.stops.length-1].name)}${tolRegel(day)}</div>
       <div>${links}${tolKnop}</div>
+      ${(() => { const sp = slaapPunt(day); return sp ? `<div style="margin-top:4px"><a href="${park4nightUrl(sp.lat, sp.lng)}" target="_blank" rel="noopener" title="Opens the park4night map at tonight's overnight point">Sleep: park4night</a> <button class="small" data-sleep="${i}" style="margin-left:8px" title="Zoom to the overnight point and show motorhome sites and campsites from OpenStreetMap">Spots on map</button></div>` : ''; })()}
       <ol>${day.stops.map(s => `<li class="${isVisited(s) ? 'done' : ''}">${s.name}
         <button class="exbtn" data-mv="-1:${s.id}" title="Move earlier in the route">↑</button>
         <button class="exbtn" data-mv="1:${s.id}" title="Move later in the route">↓</button>
@@ -1465,6 +1466,7 @@ function renderDays(chargeMin, speed) {
       el.appendChild(div);
     }
   });
+  el.querySelectorAll('[data-sleep]').forEach(b => b.onclick = () => slaapNaarDag(+b.dataset.sleep));
   el.querySelectorAll('[data-toll]').forEach(b => b.onclick = () => {
     const d = plannedDays[+b.dataset.toll];
     snapshotRoute();                       // stops verdwijnen/komen terug: undo mogelijk houden
@@ -2594,5 +2596,6 @@ renderSavedRoutes();
 renderLastVisit();
 initSync();
 </script>
+<script src="slaapplekken.js?v=202612092100"></script>
 </body>
 </html>

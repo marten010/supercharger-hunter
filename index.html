@@ -1966,6 +1966,20 @@ async function deleteRouteCloud(name, when, backup) {
   if (backup && backup.days) tomb.backup = backup;
   try { await supa.from('routes').upsert({ name, data: tomb, updated_at: when || new Date().toISOString() }); } catch (e) {}
 }
+// Bewust overgeslagen stops (staan nog wel op de kaart, maar horen niet meer in een route):
+// Barcelona - L'Illa Diagonal (te druk, te lange wachttijd; besloten 2026-12-19).
+// Wordt uit elke opgeslagen route gehaald, ook als die later vanaf een ander apparaat binnenkomt.
+function stripSkippedStops(r) {
+  const SKIPPED = [[41.389482, 2.133672]];
+  if (!r || !r.days) return false;
+  let changed = false;
+  for (const d of r.days) {
+    const keep = d.stops.filter(pt => !SKIPPED.some(k => Math.abs(pt[0] - k[0]) < 0.0005 && Math.abs(pt[1] - k[1]) < 0.0005));
+    if (keep.length !== d.stops.length) { d.stops = keep; changed = true; }
+  }
+  if (changed) r.savedAt = new Date().toISOString();
+  return changed;
+}
 const routeSavedAt = r => (r && r.savedAt) || '1970-01-01T00:00:00Z';   // legacy routes zonder tijd = heel oud
 async function syncRoutes() {
   if (!supa) return;
@@ -2035,6 +2049,7 @@ async function syncRoutes() {
       merged.push(row.data);
     }
     for (const r of savedRoutes) if (!merged.some(m => m.name === r.name)) merged.push(r);
+    for (const r of merged) if (stripSkippedStops(r)) await pushRouteCloud(r);
     savedRoutes = merged;
     saveRoutesStore();
     renderSavedRoutes();
@@ -2079,6 +2094,7 @@ function resolveSite(pt) {
 let loadedRouteName = null;   // welke opgeslagen route nu geladen is, voor de "sluit andere routes uit"-filter
 function loadRoute(r) {
   loadedRouteName = r.name;
+  stripSkippedStops(r);
   const speed = +document.getElementById('p-speed').value;
   const factor = +document.getElementById('p-factor').value;
   const chargeMin = +document.getElementById('p-charge').value;

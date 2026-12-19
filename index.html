@@ -2017,6 +2017,35 @@ function addPintoOnce(routes) {
   try { localStorage.setItem(KEY, '1'); } catch (e) {}
   return has ? null : big;
 }
+// Route-aanpassing bij Bordeaux (besloten 2026-12-19): Agen vervalt; vanaf Langon gaat het zuidwaarts
+// via Aire-sur-l'Adour, Artix, Pau, Tarbes, Séméac, Saint-Gaudens, Blagnac en Castelnau-d'Estrétefonds
+// naar Montauban (Route de Saint-Martial), waar de oude route weer aansluit.
+// Werkt op de opgeslagen route waar Agen in zit; zonder Agen (of zonder Langon) in de route gebeurt er niets,
+// dus na de ingreep doet deze functie niets meer.
+function reroutePauOnce(routes) {
+  const KEY = 'sc_pau_reroute_v1';
+  const SID = id => { const s = SITES[id]; return [s.lat, s.lng]; };
+  const AGEN = SID(1820), LANGON = SID(1009);
+  const NEW = [249, 637, 906, 379, 357, 1399, 1465, 973, 664].map(SID);
+  const same = (a, b) => Math.abs(a[0] - b[0]) < 0.0005 && Math.abs(a[1] - b[1]) < 0.0005;
+  try { if (localStorage.getItem(KEY)) return null; } catch (e) {}
+  for (const r of routes) {
+    if (!r || !r.days) continue;
+    if (!r.days.some(d => d.stops.some(pt => same(pt, AGEN)))) continue;
+    if (!r.days.some(d => d.stops.some(pt => same(pt, LANGON)))) continue;
+    // Agen eruit, en de nieuwe stops overal weghalen waar ze al stonden, zodat ze niet dubbel komen
+    for (const d of r.days) d.stops = d.stops.filter(pt => !same(pt, AGEN) && !NEW.some(n => same(pt, n)));
+    // nieuwe reeks direct achter Langon zetten (op de dag waar Langon staat)
+    for (const d of r.days) {
+      const i = d.stops.findIndex(pt => same(pt, LANGON));
+      if (i >= 0) { d.stops.splice(i + 1, 0, ...NEW); break; }
+    }
+    r.savedAt = new Date().toISOString();
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    return r;
+  }
+  return null;
+}
 const routeSavedAt = r => (r && r.savedAt) || '1970-01-01T00:00:00Z';   // legacy routes zonder tijd = heel oud
 async function syncRoutes() {
   if (!supa) return;
@@ -2088,6 +2117,7 @@ async function syncRoutes() {
     for (const r of savedRoutes) if (!merged.some(m => m.name === r.name)) merged.push(r);
     for (const r of merged) if (stripSkippedStops(r)) await pushRouteCloud(r);
     { const added = addPintoOnce(merged); if (added) await pushRouteCloud(added); }
+    { const fixed = reroutePauOnce(merged); if (fixed) await pushRouteCloud(fixed); }
     savedRoutes = merged;
     saveRoutesStore();
     renderSavedRoutes();

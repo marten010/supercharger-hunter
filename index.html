@@ -1980,6 +1980,43 @@ function stripSkippedStops(r) {
   if (changed) r.savedAt = new Date().toISOString();
   return changed;
 }
+// Pinto (bij Madrid) op verzoek in de grootste opgeslagen route gezet, op de plek waar
+// het de route het minste omrijden kost. Eenmalig per apparaat (vlag in localStorage),
+// zodat een bewust verwijderde Pinto er niet steeds weer in komt.
+function addPintoOnce(routes) {
+  const KEY = 'sc_pinto_added_v1', P = [40.24359, -3.68748];
+  try { if (localStorage.getItem(KEY)) return null; } catch (e) {}
+  let big = null, bigN = 0;
+  for (const r of routes) {
+    if (!r || !r.days) continue;
+    const n = r.days.reduce((t, d) => t + d.stops.length, 0);
+    if (n > bigN) { big = r; bigN = n; }
+  }
+  if (!big) return null;
+  const has = big.days.some(d => d.stops.some(pt => Math.abs(pt[0] - P[0]) < 0.001 && Math.abs(pt[1] - P[1]) < 0.001));
+  if (!has) {
+    const pp = { lat: P[0], lng: P[1] };
+    const pos = pt => Array.isArray(pt) ? { lat: pt[0], lng: pt[1] } : pt;
+    let best = { cost: Infinity, d: null, i: 0 };
+    for (const d of big.days) {
+      const pts = [pos(d.start), ...d.stops.map(pos)];
+      if (d.end) pts.push(pos(d.end));
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cost = hav(pts[i], pp) + hav(pp, pts[i + 1]) - hav(pts[i], pts[i + 1]);
+        if (cost < best.cost) best = { cost, d, i };
+      }
+      if (!d.end && d.stops.length) {   // open einde: achteraan toevoegen
+        const cost = hav(pts[pts.length - 1], pp);
+        if (cost < best.cost) best = { cost, d, i: pts.length - 1 };
+      }
+    }
+    if (!best.d) return null;
+    best.d.stops.splice(best.i, 0, P);   // i = index in pts; start is pts[0], dus stop-index = i
+    big.savedAt = new Date().toISOString();
+  }
+  try { localStorage.setItem(KEY, '1'); } catch (e) {}
+  return has ? null : big;
+}
 const routeSavedAt = r => (r && r.savedAt) || '1970-01-01T00:00:00Z';   // legacy routes zonder tijd = heel oud
 async function syncRoutes() {
   if (!supa) return;
@@ -2050,6 +2087,7 @@ async function syncRoutes() {
     }
     for (const r of savedRoutes) if (!merged.some(m => m.name === r.name)) merged.push(r);
     for (const r of merged) if (stripSkippedStops(r)) await pushRouteCloud(r);
+    { const added = addPintoOnce(merged); if (added) await pushRouteCloud(added); }
     savedRoutes = merged;
     saveRoutesStore();
     renderSavedRoutes();

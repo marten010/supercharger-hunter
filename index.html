@@ -356,7 +356,7 @@
      RLS-policy op "visits" en "routes" in Supabase — zonder die policies is alles
      via de REST-API alsnog anoniem op te halen, hoe de pagina er ook uitziet. -->
 
-<script src="data.js?v=202612182028"></script>
+<script src="data.js?v=202612201730"></script>
 <script src="tarieven.js"></script>
 <script>
 // ---------- pictogrammen ----------
@@ -2046,6 +2046,33 @@ function reroutePauOnce(routes) {
   }
   return null;
 }
+// Balma (bij Toulouse) op verzoek in de route gezet, tussen Saint-Gaudens en Blagnac (besloten 2026-12-20).
+// Werkt alleen op een route waar Saint-Gaudens direct voor Blagnac staat (dus na de Pau-aanpassing);
+// anders gebeurt er niets en probeert hij het de volgende sync opnieuw. Eenmalig per apparaat.
+function addBalmaOnce(routes) {
+  const KEY = 'sc_balma_added_v1';
+  const SID = id => { const s = SITES[id]; return [s.lat, s.lng]; };
+  const BALMA = SID(1900), GAUDENS = SID(1399), BLAGNAC = SID(1465);
+  const same = (a, b) => Math.abs(a[0] - b[0]) < 0.0005 && Math.abs(a[1] - b[1]) < 0.0005;
+  try { if (localStorage.getItem(KEY)) return null; } catch (e) {}
+  for (const r of routes) {
+    if (!r || !r.days) continue;
+    if (r.days.some(d => d.stops.some(pt => same(pt, BALMA)))) {
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      return null;
+    }
+    for (const d of r.days) {
+      const i = d.stops.findIndex(pt => same(pt, GAUDENS));
+      if (i >= 0 && d.stops[i + 1] && same(d.stops[i + 1], BLAGNAC)) {
+        d.stops.splice(i + 1, 0, BALMA);
+        r.savedAt = new Date().toISOString();
+        try { localStorage.setItem(KEY, '1'); } catch (e) {}
+        return r;
+      }
+    }
+  }
+  return null;
+}
 const routeSavedAt = r => (r && r.savedAt) || '1970-01-01T00:00:00Z';   // legacy routes zonder tijd = heel oud
 async function syncRoutes() {
   if (!supa) return;
@@ -2118,6 +2145,7 @@ async function syncRoutes() {
     for (const r of merged) if (stripSkippedStops(r)) await pushRouteCloud(r);
     { const added = addPintoOnce(merged); if (added) await pushRouteCloud(added); }
     { const fixed = reroutePauOnce(merged); if (fixed) await pushRouteCloud(fixed); }
+    { const bal = addBalmaOnce(merged); if (bal) await pushRouteCloud(bal); }
     savedRoutes = merged;
     saveRoutesStore();
     renderSavedRoutes();

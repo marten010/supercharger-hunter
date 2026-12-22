@@ -82,6 +82,18 @@
 <script>
 const SUPA_URL = 'https://kgnfkuqzmdfstbdryfcy.supabase.co';
 const SUPA_KEY = 'sb_publishable_eDeD-C79QQHT_EhLaNuIug_MV2uQ3_v';
+
+// Supabase geeft per verzoek hooguit 1000 rijen terug. Met meer dan 1000 bezoeken in de
+// cloud vielen de overige rijen stilzwijgend weg, dus in blokken ophalen.
+async function alleBezoeken(client, kolommen) {
+  const rijen = [];
+  for (let van = 0; ; van += 1000) {
+    const { data, error } = await client.from('visits').select(kolommen).order('site_key').range(van, van + 999);
+    if (error) return { data: null, error };
+    rijen.push(...data);
+    if (data.length < 1000) return { data: rijen, error: null };
+  }
+}
 const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY);
 
 // exact dezelfde sleutel als index.html gebruikt
@@ -92,7 +104,7 @@ let teMigreren = [];
 async function analyseer() {
   const el = document.getElementById('analyse');
   try {
-    const { data, error } = await supa.from('visits').select('site_key,visited');
+    const { data, error } = await alleBezoeken(supa, 'site_key,visited');
     if (error) throw error;
     const cloudTrue = new Set(data.filter(r => r.visited === true).map(r => r.site_key));
     const cloudFalse = new Set(data.filter(r => r.visited === false).map(r => r.site_key));
@@ -153,7 +165,7 @@ document.getElementById('doen').onclick = async () => {
       btn.textContent = `Bezig… ${Math.min(i + 100, teMigreren.length)}/${teMigreren.length}`;
     }
     // controleren dat het echt staat
-    const { data } = await supa.from('visits').select('site_key,visited');
+    const { data } = await alleBezoeken(supa, 'site_key,visited');
     const cloudTrue = new Set((data || []).filter(r => r.visited === true).map(r => r.site_key));
     const nogMissend = teMigreren.filter(s => !cloudTrue.has(siteKey(s))).length;
     if (nogMissend) throw new Error(nogMissend + ' locatie(s) staan er nog niet in');

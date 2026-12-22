@@ -2375,6 +2375,18 @@ window.addEventListener('hashchange', () => {
 // ---------- cloud-sync (Supabase): live tussen laptop en telefoon ----------
 const SUPA_URL = 'https://kgnfkuqzmdfstbdryfcy.supabase.co';
 const SUPA_KEY = 'sb_publishable_eDeD-C79QQHT_EhLaNuIug_MV2uQ3_v';
+
+// Supabase geeft per verzoek hooguit 1000 rijen terug. Met meer dan 1000 bezoeken in de
+// cloud vielen de overige rijen stilzwijgend weg, dus in blokken ophalen.
+async function alleBezoeken(client, kolommen) {
+  const rijen = [];
+  for (let van = 0; ; van += 1000) {
+    const { data, error } = await client.from('visits').select(kolommen).order('site_key').range(van, van + 999);
+    if (error) return { data: null, error };
+    rijen.push(...data);
+    if (data.length < 1000) return { data: rijen, error: null };
+  }
+}
 let supa = null;
 
 function setSyncStatus(txt) {
@@ -2476,7 +2488,7 @@ async function initSync() {
     const { data: sess } = await supa.auth.getSession();
     if (!sess.session) { setSyncStatus('Log in to sync across devices'); return; }
     // 1. eerst de cloud-status ophalen
-    const { data, error } = await supa.from('visits').select('site_key, visited, updated_at');
+    const { data, error } = await alleBezoeken(supa, 'site_key, visited, updated_at');
     if (error) throw error;
     // 2. alleen lokale wijzigingen pushen die NIEUWER zijn dan wat de cloud heeft
     //    (voorkomt dat een oud apparaat verse correcties overschrijft)
@@ -2510,8 +2522,8 @@ async function initSync() {
     // vangnet: bij terugkeer naar de app (telefoon uit slaapstand) opnieuw ophalen
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState === 'visible' && supa) {
-        const { data: d2 } = await supa.from('visits').select('site_key, visited, updated_at');
-        applyCloud(d2);
+        const { data: d2 } = await alleBezoeken(supa, 'site_key, visited, updated_at');
+        if (d2) applyCloud(d2);
       }
     });
   } catch (e) {

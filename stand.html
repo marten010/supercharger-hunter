@@ -96,6 +96,18 @@
 <script>
 const SUPA_URL = 'https://kgnfkuqzmdfstbdryfcy.supabase.co';
 const SUPA_KEY = 'sb_publishable_eDeD-C79QQHT_EhLaNuIug_MV2uQ3_v';
+
+// Supabase geeft per verzoek hooguit 1000 rijen terug. Met meer dan 1000 bezoeken in de
+// cloud vielen de overige rijen stilzwijgend weg, dus in blokken ophalen.
+async function alleBezoeken(client, kolommen) {
+  const rijen = [];
+  for (let van = 0; ; van += 1000) {
+    const { data, error } = await client.from('visits').select(kolommen).order('site_key').range(van, van + 999);
+    if (error) return { data: null, error };
+    rijen.push(...data);
+    if (data.length < 1000) return { data: rijen, error: null };
+  }
+}
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const keyToSite = new Map(SITES.map(s => [norm(s.name), s]));
 const visited = new Set(SITES.filter(s => s.visited).map(s => s.id));
@@ -148,7 +160,7 @@ function render() {
 async function load() {
   try {
     const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY);
-    const { data } = await supa.from('visits').select('site_key, visited, updated_at');
+    const { data } = await alleBezoeken(supa, 'site_key, visited, updated_at');
     let last = null;
     for (const r of data || []) {
       const s = keyToSite.get(r.site_key);
